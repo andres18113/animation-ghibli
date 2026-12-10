@@ -1,82 +1,82 @@
-# Ghibli Explorer: Cinematic Project Proposal
+# Ghibli Explorer
 
-This is a 60-second educational film (1920 × 1080, 60 fps, MP4). It presents **Ghibli Explorer**, a proposed web application built on the Studio Ghibli API, to a professor of algorithms and data structures. The film covers REST consumption, JSON validation and normalization, four sorting algorithms, linear vs binary search, and the planned Sorting Lab.
+**A 60-second educational film about the algorithms behind a film explorer.**
 
-Every number on screen comes from real executions. The film plays back recorded traces and real measurements; none of them are hand-typed values.
+Ghibli Explorer follows a paper plane through a hand-painted-style 3D valley as a proposed web app retrieves, validates, sorts, and searches a collection of Studio Ghibli films. Each scene pairs a step in the data pipeline with a location in the valley, from the cottage and observatory to the water mill and lantern-lit lake.
 
-## Deliverables
+**Format** · 1920 × 1080 · 60 fps · 3,600 frames · H.264 MP4 with English captions
 
-| Item | Location |
-|---|---|
-| Final video | `out/ghibli-explorer.mp4` (rendered output, not tracked in git) |
-| English subtitles (SRT) | `public/ghibli-explorer.en.srt` (also burned into the video) |
-| Storyboard | `docs/STORYBOARD.md` |
-| Engine contract | `docs/ENGINE_SPEC.md` |
-| Narration (6 clips + character alignment) | `public/audio/narration/` |
-| Score and sound effects | `public/audio/score.mp3`, `public/audio/sfx/` |
-| API snapshot | `data/films.raw.json` (fetched from `https://ghibliapi.vercel.app/films`) |
-| Generated traces, benchmarks and captions | `src/generated/` |
-| Render verification report | `out/verify-report.json`, `out/stills/` |
+[Storyboard](docs/STORYBOARD.md) · [Painted valley specification](docs/WORLD_SPEC.md) · [Algorithm engine specification](docs/ENGINE_SPEC.md) · [English subtitles (SRT)](public/ghibli-explorer.en.srt)
 
-## Architecture
+## What the film shows
 
-```
-data/films.raw.json ──► src/core (pure TypeScript, browser-safe)
-                         ├─ normalize.ts      validation + normalization → Film[]
-                         ├─ compare.ts        deterministic comparator (key, then title, then id)
-                         ├─ sorting/*.ts      bubble · insertion · merge · quick (from scratch, traced)
-                         └─ search.ts         linear (partial) · title index · binary (exact)
-scripts/generate-traces.ts ─► src/generated/films.json, traces.json
-scripts/benchmark.ts      ─► src/generated/benchmark.json   (hrtime medians, n = 22 / 500 / 2000)
-scripts/generate-*.mjs    ─► ElevenLabs narration (+ timestamps → captions.json + SRT), score, SFX
-src/world3d (React Three Fiber, one persistent painted valley driven by absolute film time)
-  ├─ World3D.tsx        ThreeCanvas: scene, lights, shot camera, post chain
-  ├─ shots.ts           cameraAt / lightingAt / projectToScreen / planePositionAt (pure, unit-tested)
-  ├─ landmarks.ts       map + terrainHeight / riverDistance
-  ├─ paint.ts           banded toon "painted" patch applied to every standard material
-  ├─ Sky · Ground · Vegetation · Lakeshore · Life   sky dome + cumulus, brush-stroke terrain + grass, groves, lake, pollen/fireflies/birds
-  ├─ PaintPost.ts       bloom → Kuwahara paint pass → split-tone grade, vignette, paper grain
-  └─ props/             cottage, observatory, water mill, bridge, floating island, Great Tree, dock, lanterns, paper plane
-src/video (Remotion)
-  ├─ timeline.ts        scene frames derived from narration timing
-  ├─ lib/motion.ts      GSAP easing evaluated per frame (Remotion frame = single clock)
-  ├─ lib/tracePlayer.ts fractional trace cursor → per-slot animation state
-  ├─ components/        CloudWipe (hides shot cuts), Subtitles, UI primitives (film artwork cards)
-  └─ scenes/            HTML overlays: Journey title · Fetch · Transform · Sorting · Search · Finale
-```
+| Scene | What happens on screen |
+| --- | --- |
+| The Journey Begins | A dawn shot rises through the clouds toward a floating island and introduces the app proposal. |
+| Fetching the Data | A paper plane carries `GET /films` between the client and server. The returning JSON shows numeric fields represented as strings. |
+| From Data to Films | The water mill illustrates how the engine validates and normalizes 22 API records into typed `Film` objects. |
+| Sorting Algorithms | Bubble, insertion, merge, and quick sort race to order the same films by duration. Each lane replays its recorded comparisons, swaps, and writes. |
+| Searching the Collection | Linear search scans titles for `castle`. Binary search finds `Spirited Away` in four comparisons using a sorted title index. |
+| The Final Experience | The proposed interface shows the Sorting Lab, which compares time complexity, measured runtimes, and operation counts. |
 
-All animation is deterministic and frame-based. Nothing uses wall-clock time or `Math.random`: procedural decoration uses a seeded mulberry32 generator. Native `Array.prototype.sort` is never used in the engine or scripts, and a test enforces this.
+## Run locally
 
-## Reproducing the render
-
-Requirements: Node 24+, FFmpeg/ffprobe on PATH (used for verification), and Chrome's system libraries (NSS/NSPR). WebGL runs through Chrome's software **SwANGLE** backend (`remotion.config.ts`), so the render needs no GPU and gives identical results across machines.
+Install Node.js 24 or later and make sure `ffmpeg` and `ffprobe` are on your `PATH`. On Linux, install Chromium’s system dependencies, including NSS and NSPR. The project uses headless Chromium with SwANGLE software WebGL, so rendering can run without a dedicated GPU.
 
 ```bash
-npm install
-npm test             # 66 tests: algorithms, trace replay, normalization, search, trace player
+npm ci
+npm run studio
+```
+
+In Remotion Studio, open **GhibliExplorer** for the complete film, **WorldPreview** for the valley without overlays, or **PropsPreview** to inspect the procedural models.
+
+The production render uses the checked-in film snapshot, traces, benchmark results, narration, music, and sound effects. It requires no Studio Ghibli API calls or ElevenLabs key. Allow network access for the initial browser download and Google Fonts loading.
+
+## Render and verify
+
+```bash
 npm run typecheck
-npm run render       # → out/ghibli-explorer.mp4  (h264, CRF 16, yuv420p; audio mastered to -16 LUFS / -1.5 dBTP)
-npm run verify       # checks resolution / fps / duration / audio / loudness / silence, extracts stills
-npm run studio       # interactive preview
+npm test
+npm run render
+npm run verify
 ```
 
-The rendered video uses the committed snapshot artifacts (API data, traces, benchmark, audio), so it can be reproduced exactly without network access or API keys.
+The render command writes `out/ghibli-explorer.mp4` and captures Chromium output in `out/render.log`. It fails on WebGL shader errors and applies a two-pass audio master targeting −16 LUFS and −1.5 dBTP. The verifier checks the codec, resolution, frame rate, duration, frame count, audio format, and loudness. It writes `out/verify-report.json` and extracts one still per second into `out/stills/`. The `out/` directory is ignored by Git.
 
-### Regenerating inputs (optional)
+To inspect a specific shot at half resolution, render a still from the full film.
+
 ```bash
-npm run traces                     # re-derive traces from data/films.raw.json
-npm run benchmark                  # re-measure timings (values will differ per machine)
-npm run narration -- --force       # needs ELEVENLABS_API_KEY in .env
-npm run score && npm run sfx       # needs ELEVENLABS_API_KEY in .env
+npx remotion still GhibliExplorer out/dev/meadow.png --frame=1800 --scale=0.5
 ```
-Re-running the benchmark updates the Sorting Lab numbers, and the environment label on screen updates automatically.
 
-## Visual direction (v2)
-The first cut (`git tag v1-baseline`, `out/v1-baseline.mp4`) used an SVG backdrop and primitive low-poly shapes. v2 replaces them with a persistent, procedurally built 3D valley. It was developed in Builder–Critic rounds: Codex built the environment and the props, Claude rendered representative frames and critiqued them against the references, and that loop was repeated. Techniques were adapted from MIT-licensed references vendored as agent skills in `.claude/skills/` (see `THIRD_PARTY_NOTICES.md`): ghibli-threejs (toon shading, sky and clouds, vegetation, anime grade, floating island, day-cycle lighting, lanterns) and three-anime-style. Painted Valley (patch.gg/blendi, MIT/CC0) supplied the flat lit/shade palettes, slope-following strokes and Kuwahara finish. Everything is original procedural geometry, and no third-party models are used.
+## How it works
 
-Film cards use the poster and banner artwork referenced by the API (`public/artwork/README.md`). It is shown for this non-commercial educational presentation only, and `USE_FILM_ARTWORK` switches back to procedural vignettes.
+| Path | Role |
+| --- | --- |
+| [`data/films.raw.json`](data/films.raw.json) | The Studio Ghibli API snapshot used by the film. |
+| [`src/core/`](src/core/) | Browser-safe TypeScript for validation, normalization, sorting, and search. |
+| [`scripts/`](scripts/) | Trace generation, benchmarking, audio generation, rendering, and verification. |
+| [`src/generated/`](src/generated/) | Normalized records, execution traces, benchmark measurements, and timed captions. |
+| [`src/world3d/`](src/world3d/) | The persistent React Three Fiber valley, shot cameras, procedural models, and Kuwahara paint pass. |
+| [`src/video/`](src/video/) | The Remotion timeline, HTML overlays, trace playback, captions, and audio mix. |
 
-## Production notes
-- **Multi-agent workflow:** Claude Code handled creative direction, architecture, scenes, audio, integration and review. OpenAI Codex (`codex exec`) implemented the algorithm engine, trace generation, benchmark and tests from `docs/ENGINE_SPEC.md`, then the trace player and render verifier. Claude Code reviewed all of it before integration, including a probe confirming that the bubble-vs-insertion timing gap is real (branch prediction) and not a harness artifact.
-- **Benchmark honesty:** times are wall-clock medians of at least 15 runs after warm-up, measured with `process.hrtime.bigint()` on the recorded machine (Node v24.24.0, Intel i9-14900HX, WSL2). Operation counts come from one separate counted run on the same input.
-- **Interface concept:** no asset for the approved interface was available in the workspace, so the finale shows a concept built from the brief (see `docs/STORYBOARD.md`).
+Remotion’s frame index drives the camera, lighting, transitions, and procedural motion. Seeded randomness lets an individual frame reproduce the same animation state as a full sequence. The overlays read recorded traces from the TypeScript engine, so the visible counters follow the actual algorithm operations. The Sorting Lab displays median runtimes measured after warm-up. Operation counts come from a separate counted run on the same input.
+
+### Regenerate inputs
+
+```bash
+npm run traces
+npm run benchmark
+```
+
+The trace script reads the local snapshot. Benchmark results vary by machine, and the film displays the corresponding measurement environment. To regenerate narration and captions, the score, or sound effects, set `ELEVENLABS_API_KEY` in a local `.env` file and run the relevant command.
+
+```bash
+npm run narration -- --force
+npm run score
+npm run sfx
+```
+
+## Artwork and credits
+
+The landscape and architecture use original procedural geometry. The film cards use posters and banners referenced by the Studio Ghibli API for this educational presentation. Set `USE_FILM_ARTWORK` to `false` in `src/video/components/ui.tsx` to use procedural illustrations on the cards. [Artwork sources and usage notes](public/artwork/README.md) · [Third-party reference licenses](.claude/skills/THIRD_PARTY_NOTICES.md)
