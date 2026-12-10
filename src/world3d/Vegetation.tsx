@@ -529,7 +529,9 @@ function grassGeometry(flower: boolean, bladeCount = 6) {
   return geometry;
 }
 
-const grassPatches = [
+const grassPatches: readonly {
+  x: number; z: number; rx: number; rz: number; count: number; seed: number; size: number; millOnly?: boolean;
+}[] = [
   { x: 44, z: 50, rx: 28, rz: 29, count: 5670, seed: 819, size: 1 },
   { x: 56, z: 62, rx: 15, rz: 14, count: 3080, seed: 662, size: 1.02 },
   { x: 53, z: 18, rx: 26, rz: 20, count: 1510, seed: 631, size: .9 },
@@ -538,10 +540,45 @@ const grassPatches = [
   { x: -47, z: 31, rx: 19, rz: 15, count: 460, seed: 580, size: .69 },
   { x: -15, z: -44, rx: 17, rz: 14, count: 630, seed: 447, size: .82 },
   { x: 5, z: -32, rx: 21, rz: 14, count: 240, seed: 296, size: .67 },
+  { x: -1.7, z: 39.6, rx: 5.2, rz: 3.2, count: 260, seed: 2915, size: .91, millOnly: true },
+  { x: 2.4, z: 37.3, rx: 2.7, rz: 3.7, count: 175, seed: 6714, size: .84, millOnly: true },
 ];
+
+function millBankFraming() {
+  const rockMaterial = new MeshStandardMaterial({ roughness: 1 });
+  const shrubsMaterial = new MeshStandardMaterial({ roughness: 1 });
+  shrubsMaterial.userData.paintCanopy = true;
+  const stones = [
+    stamp(groundPoint(1.9, 41.4, .13), new Vector3(.67, .34, .43), "#85917e", .38, .16),
+    stamp(groundPoint(3.85, 38.15, .18), new Vector3(.77, .38, .51), "#8e9482", .79, .16),
+    stamp(groundPoint(4.31, 38.46, .08), new Vector3(.32, .18, .29), "#747f70", .2),
+  ];
+  const shrubs: Stamp[] = [];
+  const random = rng(8021);
+  for (const [x, z] of [[1.07, 40.8], [2.83, 38.85]]) {
+    for (let i = 0; i < 4; i++) {
+      const width = .24 + .23 * random();
+      shrubs.push(stamp(
+        groundPoint(x + (random() - .5) * .84, z + (random() - .5) * .65, width * .59),
+        new Vector3(width, width * .82, width * .86),
+        i % 2 ? "#668049" : "#526e44",
+        random() * 6.283,
+      ));
+    }
+  }
+  const framing = new Group();
+  framing.add(batch(lumpyGeometry(1, 6.2), rockMaterial, stones), batch(lumpyGeometry(1, 2.6), shrubsMaterial, shrubs, .3));
+  for (const mesh of framing.children) {
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+  }
+  return framing;
+}
 
 function buildGrass(uniforms: PaintUniforms) {
   const group = new Group();
+  const bankFraming = millBankFraming();
+  group.add(bankFraming);
   const grass = grassGeometry(false);
   const flower = grassGeometry(true);
   const sparse = grassGeometry(false, 1);
@@ -551,9 +588,10 @@ function buildGrass(uniforms: PaintUniforms) {
     vertexShader: grassVertex, fragmentShader: grassFragment, side: DoubleSide, lights: true,
   });
   const grassColors = ["#91a94e", "#719444", "#688b46", "#a9ab57", "#7c9c47", "#608742", "#a1b862"];
+  const bankColors = ["#71884a", "#59754a", "#779449", "#66874c", "#849a54"];
   const blossomColors = ["#ebbd49", "#fff2cf", "#f1df94", "#dd88a5", "#efb0bf", "#f1f0d1"];
-  const tiles = new Map<string, { grass: Stamp[]; flowers: Stamp[] }>();
-  for (const { x, z, rx, rz, count, seed, size } of grassPatches) {
+  const tiles = new Map<string, { grass: Stamp[]; flowers: Stamp[]; millOnly: boolean }>();
+  for (const { x, z, rx, rz, count, seed, size, millOnly = false } of grassPatches) {
     const random = rng(seed);
     for (let i = 0; i < count; i++) {
       const angle = random() * Math.PI * 2;
@@ -563,16 +601,17 @@ function buildGrass(uniforms: PaintUniforms) {
       const pz = z + Math.sin(angle) * r * rz;
       const py = terrainHeight(px, pz);
       if (py < WATER_LEVEL + .26 || footpathDistance(px, pz) < .96 || nearBuilding(px,pz)) continue;
-      const key = `${Math.floor(px / 11)}:${Math.floor(pz / 11)}`;
-      const tile = tiles.get(key) ?? { grass: [], flowers: [] };
+      const key = `${millOnly}:${Math.floor(px / 11)}:${Math.floor(pz / 11)}`;
+      const tile = tiles.get(key) ?? { grass: [], flowers: [], millOnly };
       tiles.set(key, tile);
-      const color = grassColors[Math.floor(random() * grassColors.length)];
+      const colors = millOnly ? bankColors : grassColors;
+      const color = colors[Math.floor(random() * colors.length)];
       const patchHeight = .97 + .11 * Math.sin(px * .36 + pz * .24) * Math.sin(pz * .43);
       const h = Math.max(.51,Math.min(1.10,size * (.58 + .54 * random()) * patchHeight));
       const w = (.63 + h * .49) * (.80 + .34 * random());
       tile.grass.push(stamp(new Vector3(px,py - .042,pz), new Vector3(w,h,w), color, angle, (random() - .5) * .27));
       const blossom = Math.sin(px * .44 + pz * .28) * Math.sin(pz * .49 + px * .12);
-      if (blossom > .41 && random() < .20) {
+      if (blossom > .41 && random() < (millOnly ? .075 : .20)) {
         const hue = .5 + .5 * Math.sin(px * .26 - pz * .21);
         const tint = blossomColors[Math.min(blossomColors.length - 1, Math.floor(hue * blossomColors.length))];
         for (let j = 0; j < 1 + Math.floor(blossom * 3); j++) {
@@ -592,9 +631,9 @@ function buildGrass(uniforms: PaintUniforms) {
       flowers.receiveShadow = true;
       group.add(flowers);
     }
-    return { blades, flowers };
+    return { blades, flowers, millOnly: tile.millOnly };
   });
-  return { group, meadowTiles, grass, middle, sparse, flower };
+  return { group, bankFraming, meadowTiles, grass, middle, sparse, flower };
 }
 
 export function Vegetation({ uniforms, shot, trees }: {
@@ -602,14 +641,17 @@ export function Vegetation({ uniforms, shot, trees }: {
 }) {
   const meadow = useMemo(() => buildGrass(uniforms), [uniforms]);
   useLayoutEffect(() => {
+    meadow.bankFraming.visible = shot === 2;
     const midpoint = (SHOT_BOUNDARIES[shot] + SHOT_BOUNDARIES[shot + 1]) / 2;
     const [x, , z] = cameraAt(midpoint).position;
-    for (const { blades, flowers } of meadow.meadowTiles) {
+    for (const { blades, flowers, millOnly } of meadow.meadowTiles) {
       const { x: tileX, z: tileZ } = blades.boundingSphere!.center;
       const distance = Math.hypot(x - tileX, z - tileZ);
-      blades.visible = distance < 67;
-      blades.geometry = (shot === 3 && distance < 24) ? meadow.grass : (distance < 18 || (shot === 3 && distance < 40)) ? meadow.middle : meadow.sparse;
-      if (flowers) flowers.visible = distance < 45;
+      const visibleInShot = !millOnly || shot === 2;
+      blades.visible = visibleInShot && distance < 67;
+      blades.geometry = (millOnly || (shot === 3 && distance < 24)) ? meadow.grass
+        : (distance < 18 || (shot === 3 && distance < 40)) ? meadow.middle : meadow.sparse;
+      if (flowers) flowers.visible = visibleInShot && distance < 45;
     }
   }, [meadow, shot]);
   useEffect(() => () => {

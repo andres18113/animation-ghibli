@@ -89,6 +89,7 @@ function Valley({ time }: { time: number }) {
     perspective.updateProjectionMatrix();
     perspective.updateMatrixWorld();
     setPaintLighting(uniforms, light, time);
+    uniforms.millShot.value = Number(shot === 2);
     if (sun.current) {
       const { center, width, height } = shadowBounds[shot];
       shadowTarget.position.set(...center);

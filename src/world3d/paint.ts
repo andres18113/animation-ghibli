@@ -20,6 +20,7 @@ export const createPaintUniforms = () => ({
   lakeLamps: { value: Array.from({ length: 4 }, () => new Vector3()) },
   dawnAmount: { value: 0 },
   sunsetAmount: { value: 0 },
+  millShot: { value: 0 },
 });
 
 export type PaintUniforms = ReturnType<typeof createPaintUniforms>;

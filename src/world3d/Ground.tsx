@@ -86,26 +86,39 @@ const groundFragment = /* glsl */ `
   #include <shadowmask_pars_fragment>
   varying vec3 world, slope, detail;
   uniform vec3 lampPosition;
-  uniform float lampAmount, contactSpan;
+  uniform float lampAmount, contactSpan, millShot;
   uniform sampler2D contactMap;
   ${paintNoise}
   ${paintLighting}
   ${atmosphere}
+  float bankNoise(vec3 position, vec3 weights, float scale) {
+    return paintNoise(position.yz * scale) * weights.x
+         + paintNoise(position.xz * scale) * weights.y
+         + paintNoise(position.xy * scale) * weights.z;
+  }
   void main() {
     vec2 p = world.xz;
     vec3 n = normalize(slope);
+    float eyeDistance = length(cameraPosition - world);
+    float closeBank = millShot * (1. - smoothstep(26.,42.,eyeDistance));
     float broad = paintNoise(p * .077);
     float patchTone = paintNoise(p * .24 + vec2(broad * 2.4,world.y * .09));
     float dapple = paintNoise(p * .71 + vec2(patchTone * .83,broad * .65));
     vec2 brushUV = vec2(.76*p.x+.65*p.y,.65*p.x-.76*p.y);
     float brush = paintNoise(brushUV * vec2(2.3,4.25) + n.xz * .36);
+    if (closeBank > 0.) {
+      vec3 weights = pow(abs(n),vec3(4.));
+      weights /= max(.0001,dot(weights,vec3(1.)));
+      dapple = mix(dapple,bankNoise(world,weights,.92),closeBank);
+      brush = mix(brush,bankNoise(world,weights,3.3),closeBank);
+    }
     float mottled = .42 * broad + .43 * patchTone + .15 * dapple;
     vec3 emerald = vec3(.073,.202,.069);
     vec3 meadow = vec3(.153,.330,.075);
     vec3 straw = vec3(.389,.453,.101);
     vec3 grass = mix(emerald,meadow,smoothstep(.22,.61,mottled));
     grass = mix(grass,straw,smoothstep(.53,.80,mottled + .068 * detail.z));
-    grass *= .94 + .12 * brush;
+    grass *= (.94 + .12 * brush) * mix(vec3(1.),vec3(.85,.94,1.10),closeBank);
     float bank = (1. - smoothstep(.12,2.3,detail.y)) * (.57 + .43 * patchTone);
     grass = mix(grass,mix(vec3(.27,.22,.125),vec3(.45,.39,.22),dapple),bank * .56);
     float brokenEdge = detail.x + .64 * (dapple - .5) + .32 * (brush - .5);
@@ -114,7 +127,6 @@ const groundFragment = /* glsl */ `
     grass = mix(grass,grass * vec3(1.27,1.14,.64),verge * .64);
     vec3 clay = mix(vec3(.36,.23,.108),vec3(.52,.39,.202),.28 * broad + .72 * dapple);
     grass = mix(grass,clay,path * .93);
-    float eyeDistance = length(cameraPosition - world);
     if (eyeDistance < 119. && detail.z > .10) {
       vec2 cells = p * 2.57;
       vec2 id = floor(cells);
