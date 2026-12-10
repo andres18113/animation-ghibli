@@ -1,0 +1,145 @@
+{
+  "environment": {
+    "nodeVersion": "v24.24.0",
+    "os": "Linux 6.18.58.1-microsoft-standard-WSL2",
+    "platform": "linux",
+    "cpuModel": "Intel(R) Core(TM) i9-14900HX",
+    "cores": 32,
+    "timestamp": "2026-12-10T00:40:50.167Z",
+    "method": "Fisher–Yates shuffle with mulberry32 seed 2026 for each size. 5 warm-up runs, then process.hrtime.bigint() per sort until at least 15 runs and 200 ms of measured time. Timings include the sort's input copy and exclude event recording. Percentiles interpolate sample times in microseconds. Operation counts come from one separate run on the same input."
+  },
+  "results": [
+    {
+      "algorithm": "bubble",
+      "n": 22,
+      "runs": 295491,
+      "medianMicros": 0.607,
+      "p25Micros": 0.571,
+      "p75Micros": 0.674,
+      "comparisons": 228,
+      "swaps": 125,
+      "writes": 250
+    },
+    {
+      "algorithm": "insertion",
+      "n": 22,
+      "runs": 458917,
+      "medianMicros": 0.383,
+      "p25Micros": 0.362,
+      "p75Micros": 0.42,
+      "comparisons": 141,
+      "swaps": 125,
+      "writes": 250
+    },
+    {
+      "algorithm": "merge",
+      "n": 22,
+      "runs": 133833,
+      "medianMicros": 1.365,
+      "p25Micros": 1.225,
+      "p75Micros": 1.443,
+      "comparisons": 72,
+      "swaps": 0,
+      "writes": 100
+    },
+    {
+      "algorithm": "quick",
+      "n": 22,
+      "runs": 213521,
+      "medianMicros": 0.852,
+      "p25Micros": 0.804,
+      "p75Micros": 0.896,
+      "comparisons": 109,
+      "swaps": 45,
+      "writes": 90
+    },
+    {
+      "algorithm": "bubble",
+      "n": 500,
+      "runs": 24,
+      "medianMicros": 8595.8655,
+      "p25Micros": 7869.024,
+      "p75Micros": 8762.814750000001,
+      "comparisons": 124222,
+      "swaps": 60356,
+      "writes": 120712
+    },
+    {
+      "algorithm": "insertion",
+      "n": 500,
+      "runs": 361,
+      "medianMicros": 540.639,
+      "p25Micros": 529.904,
+      "p75Micros": 552.573,
+      "comparisons": 60850,
+      "swaps": 60356,
+      "writes": 120712
+    },
+    {
+      "algorithm": "merge",
+      "n": 500,
+      "runs": 738,
+      "medianMicros": 254.5025,
+      "p25Micros": 241.6615,
+      "p75Micros": 281.294,
+      "comparisons": 3853,
+      "swaps": 0,
+      "writes": 4488
+    },
+    {
+      "algorithm": "quick",
+      "n": 500,
+      "runs": 807,
+      "medianMicros": 241.146,
+      "p25Micros": 229.62,
+      "p75Micros": 255.7715,
+      "comparisons": 4419,
+      "swaps": 1888,
+      "writes": 3776
+    },
+    {
+      "algorithm": "bubble",
+      "n": 2000,
+      "runs": 15,
+      "medianMicros": 143791.774,
+      "p25Micros": 142658.229,
+      "p75Micros": 145364.0745,
+      "comparisons": 1989270,
+      "swaps": 1003903,
+      "writes": 2007806
+    },
+    {
+      "algorithm": "insertion",
+      "n": 2000,
+      "runs": 23,
+      "medianMicros": 9111.1,
+      "p25Micros": 8364.6915,
+      "p75Micros": 9292.332,
+      "comparisons": 1005895,
+      "swaps": 1003903,
+      "writes": 2007806
+    },
+    {
+      "algorithm": "merge",
+      "n": 2000,
+      "runs": 123,
+      "medianMicros": 1571.827,
+      "p25Micros": 1525.495,
+      "p75Micros": 1704.6205,
+      "comparisons": 19377,
+      "swaps": 0,
+      "writes": 21952
+    },
+    {
+      "algorithm": "quick",
+      "n": 2000,
+      "runs": 112,
+      "medianMicros": 1761.9355,
+      "p25Micros": 1644.5665,
+      "p75Micros": 1863.7292499999999,
+      "comparisons": 26058,
+      "swaps": 14465,
+      "writes": 28930
+    }
+  ]
+}
