@@ -125,7 +125,7 @@ export const Finale: React.FC = () => {
           overflow: "hidden",
           background: palette.paper,
           boxShadow: "0 40px 100px rgba(60,30,20,0.45)",
-          opacity: rise * (1 - recede * 0.75),
+          opacity: rise * (1 - recede),
           transform: `translateY(${(1 - rise) * 260 + recede * 40}px) scale(${0.94 + rise * 0.06 - recede * 0.08})`,
           filter: `blur(${recede * 6}px)`,
         }}
