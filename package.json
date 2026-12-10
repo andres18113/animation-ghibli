@@ -6,13 +6,16 @@
   "type": "module",
   "scripts": {
     "studio": "remotion studio",
-    "traces": "tsx scripts/generate-traces.ts",
-    "benchmark": "tsx scripts/benchmark.ts",
+    "traces": "node --import tsx scripts/generate-traces.ts",
+    "benchmark": "node --import tsx scripts/benchmark.ts",
     "narration": "node --env-file=.env scripts/generate-narration.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "render": "remotion render GhibliExplorer out/ghibli-explorer.mp4",
-    "build": "npm run traces && npm run benchmark && npm run test && npm run typecheck && npm run render"
+    "build": "npm run traces && npm run test && npm run typecheck && npm run render && npm run verify",
+    "score": "node --env-file=.env scripts/generate-score.mjs",
+    "sfx": "node --env-file=.env scripts/generate-sfx.mjs",
+    "verify": "node scripts/verify-render.mjs out/ghibli-explorer.mp4"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
