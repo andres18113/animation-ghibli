@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { COTTAGE, GREAT_TREE, LAKE, OBSERVATORY, riverDistance, terrainHeight, WATER_LEVEL } from "../src/world3d/landmarks";
+import { COTTAGE, GREAT_TREE, ISLAND, LAKE, OBSERVATORY, dockLights, riverDistance, terrainHeight, WATER_LEVEL } from "../src/world3d/landmarks";
 import { cameraAt, CAMERA_FAR, OUTBOUND, planePositionAt, projectToScreen, RETURN, SHOT_BOUNDARIES } from "../src/world3d/shots";
 
 describe("painted valley", () => {
@@ -42,6 +42,36 @@ describe("painted valley", () => {
       expect(cottage.x).toBeLessThan(560);
       expect(tower.visible).toBe(true);
       expect(tower.x).toBeGreaterThan(1360);
+    }
+  });
+
+  it("fills roughly a third of the intro frame with the island rim by frame 330", () => {
+    const [x, y, z] = ISLAND;
+    const left = projectToScreen([x - 28, y + 25, z], 330 / 60);
+    const right = projectToScreen([x + 28, y + 25, z], 330 / 60);
+    expect(left.visible && right.visible).toBe(true);
+    expect(right.x - left.x).toBeGreaterThan(1920 * .30);
+    expect(right.x - left.x).toBeLessThan(1920 * .37);
+  });
+
+  it("keeps the dusk camera clear of the shore with the dock in the foreground", () => {
+    for (let t = 39.6; t < 49.9; t += .10) {
+      const [x, y, z] = cameraAt(t).position;
+      expect(y - terrainHeight(x, z)).toBeGreaterThan(.32);
+    }
+    const visibleDockLights = dockLights().slice(0, 3).map((point) => projectToScreen(point, 2800 / 60));
+    expect(visibleDockLights.filter((light) => light.visible && light.x < 960 && light.y > 540)).toHaveLength(2);
+  });
+
+  it("keeps the full height of the Great Tree in the finale", () => {
+    const { x, z } = GREAT_TREE;
+    const y = terrainHeight(x, z);
+    for (const t of [49.9, 55, 3550 / 60]) {
+      const top = projectToScreen([x, y + 34, z], t);
+      const roots = projectToScreen([x, y, z], t);
+      expect(top.visible && roots.visible).toBe(true);
+      expect(top.x).toBeLessThan(960);
+      expect(top.y).toBeLessThan(roots.y - 360);
     }
   });
 

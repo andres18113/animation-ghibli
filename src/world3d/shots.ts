@@ -11,10 +11,10 @@ type Key = [time: number, position: Vec3, target: Vec3, fov: number];
 
 const cameras: readonly Key[][] = [
   [
-    [0, [-16, 108, 22], [-27, 167, -240], 45],
-    [2.3, [-19, 129, -28], [-18, 168, -236], 44],
-    [5.4, [-16, 145, -112], [-3, 166, -235], 45],
-    [6.7, [-10, 101, -173], [13, 77, -238], 54],
+    [0, [-16, 111, -27], [-23, 168, -233], 46],
+    [2.3, [-18, 132, -68], [-14, 171, -234], 45],
+    [5.4, [-12, 148, -135], [4, 174, -230], 47],
+    [6.7, [-8, 105, -177], [15, 77, -238], 53],
   ],
   [
     [6.7, [-14, 34, 101], [-12, 10, -26], 43],
@@ -32,15 +32,15 @@ const cameras: readonly Key[][] = [
     [39.6, [56, 6.9, 58], [31, 7.3, -13], 46],
   ],
   [
-    [39.6, [-57, 4.8, -9], [-75, 3.6, -48], 50],
-    [44.5, [-60, 4.5, -10], [-77, 3.4, -49], 49],
-    [49.9, [-64, 5.1, -11], [-78, 3.5, -51], 48],
+    [39.6, [-60.2, 2.73, -15.8], [-80, 7.0, -60], 55],
+    [44.5, [-60.6, 2.48, -16.9], [-82, 7.5, -62], 54],
+    [49.9, [-61.4, 2.24, -18.2], [-83, 7.4, -64], 54],
   ],
   [
-    [49.9, [-45, 25.6, -83], [-5, 26.1, -23], 51],
-    [54.3, [-49, 27.3, -80], [-9, 26.6, -24], 51],
-    [57.6, [-52, 29.5, -76], [-11, 26.4, -18], 52],
-    [60.0, [-53, 31.2, -72], [-12, 25.0, -15], 54],
+    [49.9, [-57, 31, -91], [-9, 30, -18], 55],
+    [54.3, [-61, 33.5, -86], [-10, 30.5, -17], 56],
+    [57.6, [-65, 35.6, -82], [-10, 31, -13], 56],
+    [60.0, [-67, 36.1, -77], [-11, 31, -11], 57],
   ],
 ];
 
@@ -112,38 +112,38 @@ const rgb = (hex: number): Vec3 => {
 };
 
 const dawn: Palette = {
-  sunDir: normalized([-0.56, 0.21, -0.8]), sunColor: rgb(0xffbf84), zenith: rgb(0x4d86bd),
+  sunDir: normalized([-0.46, 0.26, -0.85]), sunColor: rgb(0xffbf84), zenith: rgb(0x4d86bd),
   mid: rgb(0x94bbd8), horizon: rgb(0xffdfad), fog: rgb(0xf3d0b6),
   ambient: 0.73, sunlight: 1.04, fogDensity: 0.0019, exposure: 1.04, stars: 0, fireflies: 0, windowGlow: 0.12,
 };
 const morning: Palette = {
-  sunDir: normalized([-0.58, 0.57, 0.53]), sunColor: rgb(0xffdfaa), zenith: rgb(0x3a88c6),
-  mid: rgb(0x8cd0e3), horizon: rgb(0xf4edc7), fog: rgb(0xc8dddb),
-  ambient: 0.76, sunlight: 1.07, fogDensity: 0.0036, exposure: 1.01, stars: 0, fireflies: 0, windowGlow: 0.04,
+  sunDir: normalized([-0.58, 0.57, 0.53]), sunColor: rgb(0xffdfaa), zenith: rgb(0x235eb3),
+  mid: rgb(0x6aaadd), horizon: rgb(0xffe6b6), fog: rgb(0xa3c1da),
+  ambient: 0.66, sunlight: 1.17, fogDensity: 0.0036, exposure: 1.02, stars: 0, fireflies: 0, windowGlow: 0.04,
 };
 const lateMorning: Palette = {
   ...morning, sunDir: normalized([-0.63, 0.73, 0.24]), sunColor: rgb(0xffe3b2),
-  sunlight: 1.12, fogDensity: 0.0039, exposure: 1.05,
+  sunlight: 1.14, fogDensity: 0.0038, exposure: 1.04,
 };
 const afternoon: Palette = {
   ...morning, sunDir: normalized([-0.75, 0.32, -0.59]), sunColor: rgb(0xffd18a),
-  zenith: rgb(0x5d96ca), mid: rgb(0xa1cddc), horizon: rgb(0xffe7ae), fog: rgb(0xd9d5b9),
-  ambient: 0.77, sunlight: 1.15, fogDensity: 0.0043, exposure: 1.04,
+  zenith: rgb(0x346db8), mid: rgb(0x77abd4), horizon: rgb(0xffe1a3), fog: rgb(0xb2c2d6),
+  ambient: 0.68, sunlight: 1.22, fogDensity: 0.00355, exposure: 1.04,
 };
 const dusk: Palette = {
   sunDir: normalized([-0.6, 0.12, -0.79]), sunColor: rgb(0xffaf71),
-  zenith: rgb(0x304b81), mid: rgb(0x787eab), horizon: rgb(0xd5a0a3), fog: rgb(0x827da1),
-  ambient: 0.53, sunlight: 0.49, fogDensity: 0.0057, exposure: 0.92, stars: 0.16, fireflies: 0.58, windowGlow: 0.91,
+  zenith: rgb(0x243c82), mid: rgb(0x5768a8), horizon: rgb(0xe0a697), fog: rgb(0x7989aa),
+  ambient: 0.46, sunlight: 0.46, fogDensity: 0.0035, exposure: 0.92, stars: 0.16, fireflies: 0.58, windowGlow: 0.91,
 };
 const blueHour: Palette = {
   ...dusk, sunDir: normalized([-0.56, 0.045, -0.82]), sunColor: rgb(0xeab7b5),
-  zenith: rgb(0x263868), mid: rgb(0x626899), horizon: rgb(0xa58fa8), fog: rgb(0x666e95),
-  ambient: 0.40, sunlight: 0.24, exposure: 0.87, stars: 0.95, fireflies: 1.0, windowGlow: 1.0,
+  zenith: rgb(0x162551), mid: rgb(0x4e5c98), horizon: rgb(0xb48fa6), fog: rgb(0x617393),
+  ambient: 0.41, sunlight: 0.26, exposure: 0.97, stars: 0.95, fireflies: 1.0, windowGlow: 1.0,
 };
 const sunset: Palette = {
-  ...dusk, sunDir: normalized([0.46, 0.107, 0.88]), sunColor: rgb(0xffa45c),
-  zenith: rgb(0x4d598e), mid: rgb(0xb47d9a), horizon: rgb(0xffc085), fog: rgb(0xc29da4),
-  ambient: 0.50, sunlight: 0.68, fogDensity: 0.005, exposure: 1.02, stars: 0.06, fireflies: 0.32, windowGlow: 0.76,
+  ...dusk, sunDir: normalized([0.22, 0.15, 0.96]), sunColor: rgb(0xffbf76),
+  zenith: rgb(0x445d96), mid: rgb(0xaf7684), horizon: rgb(0xffbc75), fog: rgb(0x93a3ba),
+  ambient: 0.58, sunlight: 1.24, fogDensity: 0.00345, exposure: 1.08, stars: 0, fireflies: 0.24, windowGlow: 0.95,
 };
 
 function blendPalette(a: Palette, b: Palette, u: number): Palette {
@@ -164,7 +164,7 @@ export function lightingAt(t: number): Palette {
     case 2: return blendPalette(lateMorning, afternoon, 0.25 * smooth(19.5, 23.8, t));
     case 3: return blendPalette(afternoon, sunset, 0.22 * smooth(30, 39.6, t));
     case 4: return blendPalette(dusk, blueHour, smooth(40.1, 49.9, t));
-    default: return blendPalette(sunset, dusk, 0.21 * smooth(54, 60, t));
+    default: return blendPalette(sunset, dusk, 0.075 * smooth(54, 60, t));
   }
 }
 

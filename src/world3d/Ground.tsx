@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
-import { BufferAttribute, BufferGeometry, ShaderMaterial, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Texture } from "three";
 import {
-  BRIDGE, COTTAGE, GREAT_TREE, LAKE, MEADOW, MILL, OBSERVATORY, WATER_LEVEL,
+  BRIDGE, LAKE, MEADOW, WATER_LEVEL,
   clamp, lakeDistance, lakeRadius, lerp, raceX, riverCrossScale, riverDistance, riverWidth, riverX, smooth, terrainHeight,
 } from "./landmarks";
 import { atmosphere, paintLighting, paintNoise, type PaintUniforms } from "./paint";
@@ -39,23 +39,15 @@ function groundGeometry() {
   const xs = axis(-126, 114);
   const zs = axis(-129, 115);
   const positions = new Float32Array(xs.length * zs.length * 3);
-  const groundDetail = new Float32Array(xs.length * zs.length * 4);
+  const groundDetail = new Float32Array(xs.length * zs.length * 3);
   const indices: number[] = [];
-  const shadows = [
-    [COTTAGE.x + 2.5, COTTAGE.z - 1.5, 6.5, 4.0],
-    [OBSERVATORY.x + 3, OBSERVATORY.z - 2, 7.2, 5.5],
-    [GREAT_TREE.x + 1, GREAT_TREE.z - 1, 10, 7.5],
-    [MILL.x, MILL.z + 2, 4.0, 4.5],
-  ];
   zs.forEach((z, row) => xs.forEach((x, column) => {
     const index = row * xs.length + column;
     positions.set([x, terrainHeight(x, z), z], index * 3);
     const path = Math.min(footpathDistance(x, z), 9);
     const shore = Math.min(Math.abs(lakeDistance(x, z) - 1) * 18, Math.abs(riverDistance(x, z) - riverWidth(z)));
     const meadow = Math.exp(-(((x - MEADOW.x) / 40) ** 2 + ((z - MEADOW.z) / 38) ** 2));
-    const shadow = shadows.reduce((value, [cx, cz, rx, rz]) => Math.max(value,
-      Math.exp(-2.8 * (((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2))), 0);
-    groundDetail.set([path, shore, meadow, shadow], index * 4);
+    groundDetail.set([path, shore, meadow], index * 3);
     if (column > 0 && row > 0) {
       const a = index - xs.length - 1;
       indices.push(a, index - 1, a + 1, a + 1, index - 1, index);
@@ -63,62 +55,88 @@ function groundGeometry() {
   }));
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
-  geometry.setAttribute("groundDetail", new BufferAttribute(groundDetail, 4));
+  geometry.setAttribute("groundDetail", new BufferAttribute(groundDetail, 3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
 }
 
 const groundVertex = /* glsl */ `
-  attribute vec4 groundDetail;
-  varying vec3 world, slope;
-  varying vec4 detail;
+  #include <common>
+  #include <shadowmap_pars_vertex>
+  attribute vec3 groundDetail;
+  varying vec3 world, slope, detail;
   void main() {
     world = position;
     slope = normal;
     detail = groundDetail;
-    gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.);
+    vec4 worldPosition = vec4(position, 1.);
+    vec4 mvPosition = viewMatrix * worldPosition;
+    vec3 transformedNormal = normalMatrix * normal;
+    gl_Position = projectionMatrix * mvPosition;
+    #include <shadowmap_vertex>
   }
 `;
 
 const groundFragment = /* glsl */ `
-  varying vec3 world, slope;
-  varying vec4 detail;
+  #include <common>
+  #include <packing>
+  uniform bool receiveShadow;
+  #include <shadowmap_pars_fragment>
+  #include <shadowmask_pars_fragment>
+  varying vec3 world, slope, detail;
   uniform vec3 lampPosition;
-  uniform float lampAmount;
+  uniform float lampAmount, sunsetAmount, contactSpan;
+  uniform sampler2D contactMap;
   ${paintNoise}
   ${paintLighting}
   ${atmosphere}
   void main() {
     vec2 p = world.xz;
     vec3 n = normalize(slope);
-    float wide = paintNoise(p * .063 + world.y * .034);
-    float pigmentPatch = paintNoise(p * .167 + world.y * .066);
-    vec2 contour = vec2(p.x + .23 * p.y, .4 * p.x - p.y + world.y * 2.42);
-    float brush = paintNoise(contour * vec2(.71, 2.9));
-    float overall = .38 * wide + .42 * pigmentPatch + .20 * brush;
-    vec3 moss = vec3(.104,.25,.078);
-    vec3 spring = vec3(.35,.48,.112);
-    vec3 grass = mix(moss, spring, smoothstep(.24,.73,overall));
-    grass = mix(grass, grass * vec3(1.11,1.04,.73), .43 * detail.z);
-    float bank = (1. - smoothstep(.2,2.6,detail.y)) * (.62 + .38 * pigmentPatch);
-    grass = mix(grass, mix(vec3(.33,.25,.14),vec3(.43,.38,.21),brush), bank * .48);
-    float path = 1. - smoothstep(.61, 1.43 + .52 * pigmentPatch, detail.x + (brush - .5) * .72);
-    vec3 clay = mix(vec3(.36,.25,.118),vec3(.55,.43,.24), overall);
-    grass = mix(grass, clay, path * (.79 + .18 * brush));
-    float distanceToEye = length(cameraPosition - world);
-    if (distanceToEye < 105. && detail.z > .08) {
-      vec2 dotUV = p * vec2(2.8,2.25) + vec2(brush*.4);
-      vec2 dotCell = floor(dotUV);
-      float chance = paintHash(dotCell);
-      vec2 offset = vec2(paintHash(dotCell + 7.), paintHash(dotCell - 9.)) * .55 + .225;
-      float dotMask = 1. - smoothstep(.05,.15,length(fract(dotUV) - offset));
-      float flower = dotMask * step(.79,chance) * smoothstep(.22,.64,pigmentPatch) * (1. - path)
-                    * detail.z * (1. - smoothstep(58.,105.,distanceToEye));
-      grass = mix(grass, mix(vec3(.62,.34,.41),vec3(.93,.74,.29),step(.91,chance)), flower * .62);
+    float broad = paintNoise(p * .077);
+    float patchTone = paintNoise(p * .24 + vec2(broad * 2.4,world.y * .09));
+    float dapple = paintNoise(p * .71 + vec2(patchTone * .83,broad * .65));
+    vec2 brushUV = vec2(.76*p.x+.65*p.y,.65*p.x-.76*p.y);
+    float brush = paintNoise(brushUV * vec2(2.3,4.25) + n.xz * .36);
+    float mottled = .42 * broad + .43 * patchTone + .15 * dapple;
+    vec3 emerald = vec3(.073,.202,.069);
+    vec3 meadow = vec3(.153,.330,.075);
+    vec3 straw = vec3(.389,.453,.101);
+    vec3 grass = mix(emerald,meadow,smoothstep(.22,.61,mottled));
+    grass = mix(grass,straw,smoothstep(.53,.80,mottled + .068 * detail.z));
+    grass *= .94 + .12 * brush;
+    float bank = (1. - smoothstep(.12,2.3,detail.y)) * (.57 + .43 * patchTone);
+    grass = mix(grass,mix(vec3(.27,.22,.125),vec3(.45,.39,.22),dapple),bank * .56);
+    float brokenEdge = detail.x + .64 * (dapple - .5) + .32 * (brush - .5);
+    float verge = 1. - smoothstep(1.08,2.65,brokenEdge);
+    float path = 1. - smoothstep(.53,1.37,brokenEdge);
+    grass = mix(grass,grass * vec3(1.27,1.14,.64),verge * .64);
+    vec3 clay = mix(vec3(.36,.23,.108),vec3(.52,.39,.202),.28 * broad + .72 * dapple);
+    grass = mix(grass,clay,path * .93);
+    float eyeDistance = length(cameraPosition - world);
+    if (eyeDistance < 119. && detail.z > .10) {
+      vec2 cells = p * 2.57;
+      vec2 id = floor(cells);
+      float chance = paintHash(id);
+      vec2 offset = vec2(paintHash(id + 7.),paintHash(id - 9.)) * .64 + .18;
+      float bloomDot = 1. - smoothstep(.08,.21,length(fract(cells) - offset));
+      float patchWeight = smoothstep(.47,.70,paintNoise(p * .39 + vec2(4.6,0.)));
+      float flowers = bloomDot * step(.54,chance) * patchWeight * (1. - path)
+                    * detail.z * (1. - smoothstep(70.,119.,eyeDistance));
+      float hue = paintNoise(p * .14 + vec2(8.,23.));
+      vec3 petals = mix(vec3(.81,.46,.60),vec3(.96,.77,.23),smoothstep(.31,.49,hue));
+      petals = mix(petals,vec3(.94,.92,.75),smoothstep(.56,.68,hue));
+      grass = mix(grass,petals,flowers * .89);
     }
-    float lee = dot(n, sunDir) + .17 * (wide - .5);
-    vec3 color = celLight(grass * (1. - .46 * detail.w), celBand(lee));
+    vec2 aoUV = p / contactSpan + .5;
+    float contact = 0.;
+    if (max(abs(aoUV.x-.5),abs(aoUV.y-.5)) < .5) contact = texture2D(contactMap,aoUV).r;
+    float lee = dot(n,sunDir) + .18 * (dapple - .5);
+    float visibility = getShadowMask();
+    grass *= mix(vec3(1.),vec3(.47,.55,.67),contact);
+    vec3 color = celSurface(grass,celBand(lee),visibility);
+    color += grass * vec3(.22,.067,.008) * sunsetAmount * visibility * (.44 + .56 * max(0.,lee));
     color += .67 * lampAmount * (1. - smoothstep(.9,7.5,distance(lampPosition,world))) * grass * vec3(1.32,.58,.15);
     gl_FragColor = vec4(atmospheric(color,world), 1.);
     #include <colorspace_fragment>
@@ -187,7 +205,8 @@ const waterFragment = /* glsl */ `
   varying vec3 waterPosition;
   varying vec2 streamUV;
   uniform float filmTime, starAmount, lampAmount, waterKind;
-  uniform vec3 sunDir, sunColor, skyZenith, skyHorizon, lampPosition;
+  uniform vec3 sunDir, sunColor, skyZenith, skyMid, skyHorizon;
+  uniform vec3 lakeLamps[4];
   ${paintNoise}
   ${atmosphere}
   void main() {
@@ -216,32 +235,102 @@ const waterFragment = /* glsl */ `
     color += sunColor * glitter * .51;
     float foam = exp(-pow((streamUV.x - shore + .018 * sin(streamUV.y * 4. + filmTime * .9)) * mix(18.,32.,lake),2.));
     color = mix(color, mix(vec3(.63,.72,.49),vec3(.32,.30,.43),starAmount), foam * (.19 + .22 * brokenLine));
-    float lampDistance = length((p - lampPosition.xz + vec2(.0,.5)) * vec2(1.56,.55));
-    color += vec3(1.22,.46,.105) * lampAmount * (1. - smoothstep(.3,5.7,lampDistance))
-             * (.20 + .69 * smoothstep(.49,.94,wave)) * mix(.18,1.,lake);
+    if (lake > .5) {
+      // Reflect the sky and intersect the reflected ray in XZ with the far bank.
+      vec3 reflectedRay = reflect(-v,normalize(vec3(.008 * curl,.999,.008 * (chop - .5))));
+      vec2 lakeCenter = vec2(-70.,-40.);
+      vec2 radii = vec2(29.,19.5);
+      vec2 s = (p - lakeCenter) / radii;
+      vec2 heading = normalize(reflectedRay.xz + vec2(.0001,0.));
+      vec2 d = heading / radii;
+      float h = dot(s,d);
+      float q = max(dot(d,d),.000001);
+      float exitDistance = (-h + sqrt(max(0.,h*h-q*(dot(s,s)-1.)))) / q;
+      vec2 shorePoint = p + heading * exitDistance;
+      float reflectionHeight = max(0.,reflectedRay.y) * exitDistance / max(.15,length(reflectedRay.xz));
+      float crowns = paintNoise(shorePoint * vec2(.24,.20));
+      float north = 1. - smoothstep(-54.,-36.,shorePoint.y);
+      float treeHeight = mix(1.8,7.1 + 5. * crowns,north);
+      float treeReflection = (1. - smoothstep(treeHeight - 1.4,treeHeight + 1.45,reflectionHeight)) * smoothstep(1.,5.,exitDistance);
+      vec3 skyMirror = mix(skyHorizon,skyMid,smoothstep(.00,.36,reflectedRay.y));
+      skyMirror = mix(skyMirror,skyZenith,smoothstep(.22,.76,reflectedRay.y));
+      vec3 treeTint = mix(vec3(.061,.087,.101),vec3(.032,.046,.080),starAmount);
+      treeTint *= .76 + .39 * crowns;
+      vec3 mirrorLake = mix(skyMirror * .77,treeTint,treeReflection * .91);
+      mirrorLake *= .91 + .12 * bands + .037 * wave;
+      color = mix(color,mirrorLake,.75 + .20 * smoothstep(.09,.55,starAmount));
+      color += vec3(.13,.14,.22) * brokenLine * (.25 + .42 * (1. - treeReflection));
+      for (int i = 0; i < 4; i++) {
+        vec2 lampRay = lakeLamps[i].xz - cameraPosition.xz;
+        vec2 along = normalize(lampRay + vec2(.0001,0.));
+        vec2 delta = p - lakeLamps[i].xz;
+        float longitudinal = dot(delta,along);
+        float lateral = dot(delta,vec2(-along.y,along.x)) + .16 * wave + .18 * (bands - .5);
+        float lengthMask = smoothstep(-10.,-3.,longitudinal) * (1. - smoothstep(.15,1.3,longitudinal));
+        float streak = exp(-pow(lateral * 2.55,2.)) * lengthMask * (.27 + .73 * smoothstep(-.38,.87,wave));
+        color += vec3(1.22,.51,.13) * streak * lampAmount * .62;
+      }
+    }
     gl_FragColor = vec4(atmospheric(color,pos), 1.);
     #include <colorspace_fragment>
   }
 `;
 
-export function Ground({ uniforms }: { uniforms: PaintUniforms }) {
+const mistVertex = /* glsl */ `
+  varying vec3 mistWorld;
+  varying float rim;
+  void main() {
+    mistWorld = position + vec3(0.,.36,0.);
+    rim = uv.x;
+    gl_Position = projectionMatrix * viewMatrix * vec4(mistWorld,1.);
+  }
+`;
+
+const mistFragment = /* glsl */ `
+  varying vec3 mistWorld;
+  varying float rim;
+  uniform float filmTime, starAmount;
+  uniform vec3 skyMid;
+  ${paintNoise}
+  void main() {
+    vec2 p = mistWorld.xz;
+    float ribbons = paintNoise(p * vec2(.18,.50) - vec2(filmTime * .13,.0));
+    float billows = paintNoise(p * vec2(.072,.19) + vec2(0.,filmTime * .055));
+    float distanceToEye = distance(cameraPosition,mistWorld);
+    float fade = smoothstep(8.,25.,distanceToEye) * (1. - smoothstep(.90,1.06,rim));
+    float alpha = smoothstep(.31,.78,ribbons * .62 + billows * .38) * fade * .22;
+    gl_FragColor = vec4(mix(skyMid,vec3(.38,.43,.59),.35),alpha * smoothstep(.18,.55,starAmount));
+    #include <colorspace_fragment>
+  }
+`;
+
+export function Ground({ uniforms, contactMap, contactSpan }: {
+  uniforms: PaintUniforms; contactMap: Texture; contactSpan: number;
+}) {
   const ground = useMemo(groundGeometry, []);
   const water = useMemo(() => [waterGeometry("lake"), waterGeometry("river"), waterGeometry("race")], []);
   const groundMaterial = useMemo(() => new ShaderMaterial({
-    uniforms, vertexShader: groundVertex, fragmentShader: groundFragment,
-  }), [uniforms]);
+    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), ...uniforms,
+      contactMap: { value: contactMap }, contactSpan: { value: contactSpan } },
+    lights: true, vertexShader: groundVertex, fragmentShader: groundFragment,
+  }), [uniforms, contactMap, contactSpan]);
   const waterMaterials = useMemo(() => water.map((_, i) => new ShaderMaterial({
     uniforms: { ...uniforms, waterKind: { value: i } }, vertexShader: waterVertex, fragmentShader: waterFragment,
   })), [uniforms, water]);
+  const mist = useMemo(() => new ShaderMaterial({
+    uniforms, vertexShader: mistVertex, fragmentShader: mistFragment, transparent: true, depthWrite: false,
+  }), [uniforms]);
   useEffect(() => () => {
     ground.dispose();
     water.forEach((geometry) => geometry.dispose());
     groundMaterial.dispose();
+    mist.dispose();
     waterMaterials.forEach((material) => material.dispose());
-  }, [ground, groundMaterial, water, waterMaterials]);
+  }, [ground, groundMaterial, mist, water, waterMaterials]);
 
   return <>
-    <mesh geometry={ground} material={groundMaterial} />
+    <mesh geometry={ground} material={groundMaterial} receiveShadow />
+    <mesh geometry={water[0]} material={mist} renderOrder={7} />
     {water.map((geometry, i) => <mesh key={i} geometry={geometry} material={waterMaterials[i]} renderOrder={4} />)}
   </>;
 }

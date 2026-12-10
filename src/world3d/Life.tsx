@@ -4,7 +4,7 @@ import {
   InstancedMesh, NormalBlending, Object3D, ShaderMaterial, Vector3,
 } from "three";
 import { rng } from "../video/lib/motion";
-import { DOCK, GREAT_TREE, dockLights, lakeDistance, terrainHeight } from "./landmarks";
+import { DOCK, GREAT_TREE, LAKE, dockLights, lakeDistance, lakeRadius, terrainHeight } from "./landmarks";
 import { atmosphere, type PaintUniforms } from "./paint";
 import { cameraAt } from "./shots";
 
@@ -25,8 +25,8 @@ const pointVertex = /* glsl */ `
     } else if (pointKind < 1.5) {
       world.xz += vec2(sin(time * 1.16), cos(time * .79)) * 1.7;
       world.y += .38 * sin(time * 1.51);
-      opacity = fireflyAmount * (.08 + .79 * pow(max(0.,sin(time * 2.16)),4.));
-      size = 3.6;
+      opacity = fireflyAmount * (.17 + .91 * pow(max(0.,sin(time * 2.16)),3.));
+      size = 4.9;
     } else {
       opacity = lampAmount * (.46 + .038 * sin(filmTime * 8.1 + phase.x));
       world += normalize(cameraPosition - world) * .39;
@@ -102,15 +102,23 @@ function pointGeometry(kind: number) {
       }
     }
   } else if (kind === 1) {
-    for (let i = 0; i < 172; i++) {
-      const lake = i < 124;
-      const [x, z] = lake ? [DOCK.x - 2, DOCK.z - 3] : [GREAT_TREE.x, GREAT_TREE.z];
-      const a = random() * 6.283;
-      const r = (lake ? 23 : 12) * Math.sqrt(random());
-      const px = x + r * Math.cos(a);
-      const pz = z + r * Math.sin(a) * .63;
-      if (lake && lakeDistance(px, pz) < .84 && i % 4 !== 0) continue;
-      put(px, Math.max(-.36, terrainHeight(px, pz)) + .65 + random() * 2.34, pz);
+    for (let i = 0; i < 250; i++) {
+      let x: number, z: number;
+      if (i < 166) {
+        const angle = .10 + 3.73 * random();
+        const rim = lakeRadius(angle) * (.85 + .19 * random());
+        x = LAKE.x + 29 * Math.cos(angle) * rim;
+        z = LAKE.z + 19.5 * Math.sin(angle) * rim;
+      } else {
+        const aroundDock = i < 222;
+        const center = aroundDock ? DOCK : GREAT_TREE;
+        const a = random() * 6.283;
+        const r = (aroundDock ? 9 : 13) * Math.sqrt(random());
+        x = center.x + Math.cos(a) * r;
+        z = center.z - (aroundDock ? 1.9 : 0) + Math.sin(a) * r * .64;
+      }
+      if (lakeDistance(x,z) < .79 && i % 4 !== 0) continue;
+      put(x,Math.max(-.32,terrainHeight(x,z)) + .36 + 1.52 * random(),z);
     }
   } else {
     dockLights().forEach(([x, y, z]) => put(x, y, z));

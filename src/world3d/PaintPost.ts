@@ -97,10 +97,11 @@ const gradeShader = /* glsl */ `
     vec3 raw = texture2D(tDiffuse,texcoord).rgb + .21 * texture2D(glowTexture,texcoord).rgb;
     vec3 paint = texture2D(paintTexture,texcoord).rgb;
     float edge = length(raw - paint);
-    vec3 color = mix(raw,paint,mix(.57,.20,smoothstep(.025,.27,edge)));
+    vec3 color = mix(raw,paint,mix(.35,.11,smoothstep(.025,.22,edge)));
     color *= exposure;
+    color *= mix(.91,1.061,smoothstep(.038,.48,dot(color,vec3(.2126,.7152,.0722))));
     float value = dot(color,vec3(.2126,.7152,.0722));
-    color = mix(vec3(value), color, 1.064);
+    color = mix(vec3(value), color, 1.105);
     color *= mix(vec3(.95,.985,1.069),vec3(1.),smoothstep(.035,.34,value));
     color *= mix(vec3(1.),vec3(1.045,1.015,.947),smoothstep(.34,.90,value));
     vec2 off = (texcoord - .5) * vec2(1.18,.94);
@@ -154,7 +155,7 @@ class HalfResolutionPaint extends Pass {
     draw(this.blur, this.a.texture, this.b, 1.15 / width, 0);
     draw(this.blur, this.b.texture, this.a, 0, 1.15 / height);
     this.kuwahara.uniforms.glow.value = this.a.texture;
-    draw(this.kuwahara, readBuffer.texture, this.paint, 1.70 / readBuffer.width, 1.28 / readBuffer.height);
+    draw(this.kuwahara, readBuffer.texture, this.paint, 1.14 / readBuffer.width, 1.12 / readBuffer.height);
   }
 
   override dispose() {
