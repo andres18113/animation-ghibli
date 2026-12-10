@@ -4,12 +4,12 @@ import {
   InstancedMesh, NormalBlending, Object3D, ShaderMaterial, Vector3,
 } from "three";
 import { rng } from "../video/lib/motion";
-import { DOCK, GREAT_TREE, LAKE, dockLights, lakeDistance, lakeRadius, terrainHeight } from "./landmarks";
+import { DOCK, GREAT_TREE, LAKE, WATER_LEVEL, dockLights, lakeRadius, terrainHeight } from "./landmarks";
 import { atmosphere, type PaintUniforms } from "./paint";
 import { cameraAt } from "./shots";
 
 const pointVertex = /* glsl */ `
-  attribute vec2 phase;
+  attribute vec3 phase;
   uniform float filmTime, fireflyAmount, lampAmount, pointKind;
   varying float opacity;
   void main() {
@@ -23,18 +23,23 @@ const pointVertex = /* glsl */ `
       opacity = (1. - min(1., fireflyAmount * 1.65)) * (.21 + .28 * sin(time * .54) * sin(time * .54));
       size = 2.3;
     } else if (pointKind < 1.5) {
-      world.xz += vec2(sin(time * 1.16), cos(time * .79)) * 1.7;
-      world.y += .38 * sin(time * 1.51);
-      opacity = fireflyAmount * (.17 + .91 * pow(max(0.,sin(time * 2.16)),3.));
-      size = 4.9;
+      world.xz += vec2(sin(time * 1.12),cos(time * .82)) * phase.z;
+      world.y += .24 * phase.z * sin(time * 1.51);
+      float blink = pow(.5 + .5 * sin(time * 2.06),4.);
+      opacity = fireflyAmount * (.34 + .66 * blink);
+      size = 6. + 3.4 * phase.y;
     } else {
       opacity = lampAmount * (.46 + .038 * sin(filmTime * 8.1 + phase.x));
       world += normalize(cameraPosition - world) * .39;
       size = 28.5;
     }
     vec4 view = viewMatrix * vec4(world,1.);
-    opacity *= 1. - smoothstep(28.,104.,-view.z);
-    gl_PointSize = clamp(size * 24. / max(1.,-view.z), 1., pointKind > 1.5 ? 75. : 8.);
+    opacity *= 1. - smoothstep(38.,104.,-view.z);
+    if (pointKind > .5 && pointKind < 1.5) {
+      gl_PointSize = clamp(size * 15. / max(1.,-view.z),6.,18.);
+    } else {
+      gl_PointSize = clamp(size * 24. / max(1.,-view.z),1.,pointKind > 1.5 ? 75. : 8.);
+    }
     gl_Position = projectionMatrix * view;
   }
 `;
@@ -49,9 +54,13 @@ const pointFragment = /* glsl */ `
     float halo = disc * disc;
     float core = pow(halo,5.);
     vec3 color = vec3(.94,.83,.48);
-    if (pointKind > .5) color = vec3(.64,1.02,.26) + vec3(.53,.22,.15) * core;
+    if (pointKind > .5 && pointKind < 1.5) {
+      float hot = 1. - smoothstep(.04,.18,r);
+      color = mix(vec3(1.17,.51,.12),vec3(2.75,1.87,.63),hot);
+      halo = .37 * halo + .83 * hot;
+    }
     if (pointKind > 1.5) color = vec3(1.45,.61,.16) + vec3(.32,.32,.12) * core;
-    gl_FragColor = vec4(color, opacity * halo);
+    gl_FragColor = vec4(color,opacity * halo);
     #include <colorspace_fragment>
   }
 `;
@@ -87,9 +96,9 @@ function pointGeometry(kind: number) {
   const positions: number[] = [];
   const phases: number[] = [];
   const random = rng(971 + kind * 301);
-  const put = (x: number, y: number, z: number) => {
-    positions.push(x, y, z);
-    phases.push(random() * 41, random());
+  const put = (x: number, y: number, z: number, drift = 1) => {
+    positions.push(x,y,z);
+    phases.push(random() * 41,random(),drift);
   };
   if (kind === 0) {
     for (const [x, z, radius, count] of [[46, 47, 25, 105], [-38, 25, 24, 39], [5, 30, 14, 31]]) {
@@ -102,30 +111,49 @@ function pointGeometry(kind: number) {
       }
     }
   } else if (kind === 1) {
-    for (let i = 0; i < 250; i++) {
+    // These points stay in world space. The dusk keyframe only guides the placement
+    // of the low shore swarm and of the higher swarm visible above the overlay.
+    const pose = cameraAt(2800 / 60);
+    const eye = new Vector3(...pose.position);
+    const forward = new Vector3(...pose.target).sub(eye).normalize();
+    const right = new Vector3().crossVectors(forward,new Vector3(0,1,0)).normalize();
+    const up = new Vector3().crossVectors(right,forward);
+    const tanFov = Math.tan(pose.fov * Math.PI / 360);
+    for (const [count,low] of [[112,true],[54,false]] as const) {
+      let placed = 0;
+      for (let attempt = 0; attempt < count * 12 && placed < count; attempt++) {
+        const screenX = low ? -.18 + 1.06 * random() : -.87 + 1.72 * random();
+        const screenY = low ? -.91 + .19 * random() : .76 + .19 * random();
+        const depth = low ? 3.2 + 4.0 * random() : 6.5 + 10.3 * random();
+        const point = eye.clone().addScaledVector(forward,depth)
+          .addScaledVector(right,screenX * depth * tanFov * 16 / 9)
+          .addScaledVector(up,screenY * depth * tanFov);
+        const floor = Math.max(WATER_LEVEL,terrainHeight(point.x,point.z));
+        if (point.y < floor + .25 || (low && Math.hypot(point.x - DOCK.x,point.z - DOCK.z) < 2.6)) continue;
+        put(point.x,point.y,point.z,low ? .34 : .49);
+        placed++;
+      }
+    }
+    for (let i = 0; i < 100; i++) {
       let x: number, z: number;
-      if (i < 166) {
-        const angle = .10 + 3.73 * random();
-        const rim = lakeRadius(angle) * (.85 + .19 * random());
+      if (i < 78) {
+        const angle = .18 + 3.38 * random();
+        const rim = lakeRadius(angle) * (.70 + .28 * random());
         x = LAKE.x + 29 * Math.cos(angle) * rim;
         z = LAKE.z + 19.5 * Math.sin(angle) * rim;
       } else {
-        const aroundDock = i < 222;
-        const center = aroundDock ? DOCK : GREAT_TREE;
-        const a = random() * 6.283;
-        const r = (aroundDock ? 9 : 13) * Math.sqrt(random());
-        x = center.x + Math.cos(a) * r;
-        z = center.z - (aroundDock ? 1.9 : 0) + Math.sin(a) * r * .64;
+        const a = random() * 6.283, r = 13 * Math.sqrt(random());
+        x = GREAT_TREE.x + Math.cos(a) * r;
+        z = GREAT_TREE.z + Math.sin(a) * r * .64;
       }
-      if (lakeDistance(x,z) < .79 && i % 4 !== 0) continue;
-      put(x,Math.max(-.32,terrainHeight(x,z)) + .36 + 1.52 * random(),z);
+      put(x,Math.max(WATER_LEVEL,terrainHeight(x,z)) + .44 + 1.9 * random(),z,.82);
     }
   } else {
     dockLights().forEach(([x, y, z]) => put(x, y, z));
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("phase", new Float32BufferAttribute(phases, 2));
+  geometry.setAttribute("phase", new Float32BufferAttribute(phases, 3));
   return geometry;
 }
 
@@ -203,7 +231,7 @@ export function Life({ uniforms, time, aboveClouds }: {
   return <>
     <Birds uniforms={uniforms} time={time} />
     <group visible={!aboveClouds}>
-      {geometry.map((shape, i) => <points key={i} geometry={shape} material={materials[i]} frustumCulled={false} />)}
+      {geometry.map((shape, i) => <points key={i} geometry={shape} material={materials[i]} frustumCulled={false} renderOrder={i === 1 ? 10 : 0} />)}
     </group>
   </>;
 }

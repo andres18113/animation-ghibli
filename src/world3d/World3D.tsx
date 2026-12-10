@@ -26,7 +26,7 @@ import {
   planeFlyingAt, planePositionAt, shotIndexAt,
 } from "./shots";
 import { Sky } from "./Sky";
-import { CONTACT_SPAN, makeValleyTrees, Vegetation } from "./Vegetation";
+import { CONTACT_SPAN, makeValleyTrees, MIRROR_RISE_SPAN, Vegetation } from "./Vegetation";
 
 const shadowBounds: readonly { center: Vec3; width: number; height: number }[] = [
   { center: ISLAND, width: 48, height: 35 },
@@ -47,6 +47,7 @@ function Valley({ time }: { time: number }) {
   useEffect(() => () => {
     canopyDepth.dispose();
     trees.contacts.dispose();
+    trees.lakeMirror.dispose();
   }, [canopyDepth, trees]);
   useLayoutEffect(() => {
     greatTree.current?.traverse((node) => {
@@ -121,10 +122,11 @@ function Valley({ time }: { time: number }) {
       <FloatingIsland time={time} windowGlow={glow} />
     </group>
     <group visible={!intro}>
-      <Ground uniforms={uniforms} contactMap={trees.contacts} contactSpan={CONTACT_SPAN} />
+      <Ground uniforms={uniforms} contactMap={trees.contacts} contactSpan={CONTACT_SPAN}
+        lakeMirror={trees.lakeMirror} mirrorRiseSpan={MIRROR_RISE_SPAN} />
       <Lakeshore />
       <Vegetation uniforms={uniforms} shot={shot} trees={trees.group} />
-      <group ref={greatTree} position={[GREAT_TREE.x, terrainHeight(GREAT_TREE.x, GREAT_TREE.z), GREAT_TREE.z]}>
+      <group ref={greatTree} visible={shot !== 2} position={[GREAT_TREE.x, terrainHeight(GREAT_TREE.x, GREAT_TREE.z), GREAT_TREE.z]}>
         <GreatTree time={time} windowGlow={glow} />
       </group>
       <group position={[COTTAGE.x, terrainHeight(COTTAGE.x, COTTAGE.z), COTTAGE.z]} rotation-y={COTTAGE_YAW}>

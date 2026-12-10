@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { COTTAGE, GREAT_TREE, ISLAND, LAKE, OBSERVATORY, dockLights, riverDistance, terrainHeight, WATER_LEVEL } from "../src/world3d/landmarks";
-import { cameraAt, CAMERA_FAR, OUTBOUND, planePositionAt, projectToScreen, RETURN, SHOT_BOUNDARIES } from "../src/world3d/shots";
+import { cameraAt, CAMERA_FAR, lightingAt, OUTBOUND, planePositionAt, projectToScreen, RETURN, SHOT_BOUNDARIES } from "../src/world3d/shots";
 
 describe("painted valley", () => {
   it("projects each camera target to the pixel center and rejects points outside its frustum", () => {
@@ -45,13 +45,19 @@ describe("painted valley", () => {
     }
   });
 
-  it("fills roughly a third of the intro frame with the island rim by frame 330", () => {
+  it("frames the island, rock tip and waterfall near the right third at frame 330", () => {
     const [x, y, z] = ISLAND;
-    const left = projectToScreen([x - 28, y + 25, z], 330 / 60);
-    const right = projectToScreen([x + 28, y + 25, z], 330 / 60);
-    expect(left.visible && right.visible).toBe(true);
-    expect(right.x - left.x).toBeGreaterThan(1920 * .30);
-    expect(right.x - left.x).toBeLessThan(1920 * .37);
+    const t = 330 / 60;
+    const leftRim = projectToScreen([x - 27, y + 25, z - 8], t);
+    const rightRim = projectToScreen([x + 28, y + 25, z + 12], t);
+    const crown = projectToScreen([x + 8, y + 40, z], t);
+    const rockTip = projectToScreen([x - 10, y - 32, z - 3], t);
+    const waterfallBase = projectToScreen([x + 13, y - 24, z + 24], t);
+    expect([leftRim, rightRim, crown, rockTip, waterfallBase].every(({ visible }) => visible)).toBe(true);
+    expect(rightRim.x - leftRim.x).toBeGreaterThan(1920 * .28);
+    expect(rightRim.x - leftRim.x).toBeLessThan(1920 * .35);
+    expect((leftRim.x + rightRim.x) / (2 * 1920)).toBeCloseTo(.62, 1);
+    expect((crown.y + rockTip.y) / (2 * 1080)).toBeCloseTo(.55, 1);
   });
 
   it("keeps the dusk camera clear of the shore with the dock in the foreground", () => {
@@ -73,6 +79,10 @@ describe("painted valley", () => {
       expect(top.x).toBeLessThan(960);
       expect(top.y).toBeLessThan(roots.y - 360);
     }
+  });
+
+  it("keeps the finale window lights at full brightness", () => {
+    for (const t of [49.9,55,3550 / 60,60]) expect(lightingAt(t).windowGlow).toBe(1);
   });
 
   it("keeps the camera and target continuous within each shot", () => {

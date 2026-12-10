@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { BufferAttribute, BufferGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Texture } from "three";
+import { BufferAttribute, BufferGeometry, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Texture } from "three";
 import {
   BRIDGE, LAKE, MEADOW, WATER_LEVEL,
   clamp, lakeDistance, lakeRadius, lerp, raceX, riverCrossScale, riverDistance, riverWidth, riverX, smooth, terrainHeight,
@@ -86,7 +86,7 @@ const groundFragment = /* glsl */ `
   #include <shadowmask_pars_fragment>
   varying vec3 world, slope, detail;
   uniform vec3 lampPosition;
-  uniform float lampAmount, sunsetAmount, contactSpan;
+  uniform float lampAmount, contactSpan;
   uniform sampler2D contactMap;
   ${paintNoise}
   ${paintLighting}
@@ -136,7 +136,7 @@ const groundFragment = /* glsl */ `
     float visibility = getShadowMask();
     grass *= mix(vec3(1.),vec3(.47,.55,.67),contact);
     vec3 color = celSurface(grass,celBand(lee),visibility);
-    color += grass * vec3(.22,.067,.008) * sunsetAmount * visibility * (.44 + .56 * max(0.,lee));
+    color += grass * vec3(.31,.077,.019) * sunsetAmount * visibility * (.44 + .56 * max(0.,lee));
     color += .67 * lampAmount * (1. - smoothstep(.9,7.5,distance(lampPosition,world))) * grass * vec3(1.32,.58,.15);
     gl_FragColor = vec4(atmospheric(color,world), 1.);
     #include <colorspace_fragment>
@@ -207,6 +207,8 @@ const waterFragment = /* glsl */ `
   uniform float filmTime, starAmount, lampAmount, waterKind;
   uniform vec3 sunDir, sunColor, skyZenith, skyMid, skyHorizon;
   uniform vec3 lakeLamps[4];
+  uniform sampler2D lakeMirror;
+  uniform float mirrorRiseSpan;
   ${paintNoise}
   ${atmosphere}
   void main() {
@@ -236,39 +238,41 @@ const waterFragment = /* glsl */ `
     float foam = exp(-pow((streamUV.x - shore + .018 * sin(streamUV.y * 4. + filmTime * .9)) * mix(18.,32.,lake),2.));
     color = mix(color, mix(vec3(.63,.72,.49),vec3(.32,.30,.43),starAmount), foam * (.19 + .22 * brokenLine));
     if (lake > .5) {
-      // Reflect the sky and intersect the reflected ray in XZ with the far bank.
-      vec3 reflectedRay = reflect(-v,normalize(vec3(.008 * curl,.999,.008 * (chop - .5))));
-      vec2 lakeCenter = vec2(-70.,-40.);
-      vec2 radii = vec2(29.,19.5);
-      vec2 s = (p - lakeCenter) / radii;
-      vec2 heading = normalize(reflectedRay.xz + vec2(.0001,0.));
-      vec2 d = heading / radii;
-      float h = dot(s,d);
-      float q = max(dot(d,d),.000001);
-      float exitDistance = (-h + sqrt(max(0.,h*h-q*(dot(s,s)-1.)))) / q;
-      vec2 shorePoint = p + heading * exitDistance;
-      float reflectionHeight = max(0.,reflectedRay.y) * exitDistance / max(.15,length(reflectedRay.xz));
-      float crowns = paintNoise(shorePoint * vec2(.24,.20));
-      float north = 1. - smoothstep(-54.,-36.,shorePoint.y);
-      float treeHeight = mix(1.8,7.1 + 5. * crowns,north);
-      float treeReflection = (1. - smoothstep(treeHeight - 1.4,treeHeight + 1.45,reflectionHeight)) * smoothstep(1.,5.,exitDistance);
-      vec3 skyMirror = mix(skyHorizon,skyMid,smoothstep(.00,.36,reflectedRay.y));
-      skyMirror = mix(skyMirror,skyZenith,smoothstep(.22,.76,reflectedRay.y));
-      vec3 treeTint = mix(vec3(.061,.087,.101),vec3(.032,.046,.080),starAmount);
-      treeTint *= .76 + .39 * crowns;
-      vec3 mirrorLake = mix(skyMirror * .77,treeTint,treeReflection * .91);
-      mirrorLake *= .91 + .12 * bands + .037 * wave;
-      color = mix(color,mirrorLake,.75 + .20 * smoothstep(.09,.55,starAmount));
-      color += vec3(.13,.14,.22) * brokenLine * (.25 + .42 * (1. - treeReflection));
+      vec2 drift = vec2(filmTime * .11,-filmTime * .08);
+      float ripple = paintNoise(p * vec2(.77,1.53) - drift);
+      float ribbon = sin(p.y * 1.45 + .49 * p.x + 2.7 * ripple - filmTime * .89);
+      vec3 n = normalize(vec3(.006 * curl,.999,.009 * ribbon));
+      vec3 reflectedRay = reflect(-v,n);
+      float elevation = max(0.,reflectedRay.y);
+      vec3 skyMirror = mix(skyHorizon,skyMid,smoothstep(.018,.36,elevation));
+      skyMirror = mix(skyMirror,skyZenith,smoothstep(.30,.82,elevation));
+      if (starAmount > .12) {
+        float azimuth = atan(reflectedRay.x,-reflectedRay.z) / 6.2831853 + .5;
+        float rise = elevation / max(.10,length(reflectedRay.xz)) / mirrorRiseSpan;
+        vec2 mirrored = texture2D(lakeMirror,vec2(azimuth,clamp(rise,0.,1.))).rg;
+        float forest = mirrored.r * (1. - smoothstep(.95,1.02,rise));
+        vec3 silhouette = mix(vec3(.019,.026,.055),vec3(.058,.071,.124),mirrored.g);
+        vec3 reflectedSky = skyMirror * (.88 + .10 * ripple);
+        color = mix(reflectedSky,silhouette,forest * .94);
+        float rippleGlint = smoothstep(.32,.96,ribbon) * smoothstep(.33,.70,ripple);
+        color += vec3(.116,.090,.152) * rippleGlint * (.16 + .17 * (1. - forest));
+        color *= .97 + .036 * bands;
+      } else {
+        color = mix(color,skyMirror,.60 * reflected);
+      }
       for (int i = 0; i < 4; i++) {
         vec2 lampRay = lakeLamps[i].xz - cameraPosition.xz;
         vec2 along = normalize(lampRay + vec2(.0001,0.));
         vec2 delta = p - lakeLamps[i].xz;
         float longitudinal = dot(delta,along);
-        float lateral = dot(delta,vec2(-along.y,along.x)) + .16 * wave + .18 * (bands - .5);
-        float lengthMask = smoothstep(-10.,-3.,longitudinal) * (1. - smoothstep(.15,1.3,longitudinal));
-        float streak = exp(-pow(lateral * 2.55,2.)) * lengthMask * (.27 + .73 * smoothstep(-.38,.87,wave));
-        color += vec3(1.22,.51,.13) * streak * lampAmount * .62;
+        float trail = 1. - smoothstep(-17.,-.5,longitudinal);
+        float lateral = dot(delta,vec2(-along.y,along.x)) + .22 * ribbon + .32 * (ripple - .5);
+        float envelope = smoothstep(-15.,-7.,longitudinal) * (1. - smoothstep(.3,2.3,longitudinal));
+        float body = exp(-pow(lateral * mix(2.9,1.28,trail),2.));
+        float center = exp(-pow(lateral * mix(7.4,3.3,trail),2.));
+        float breaks = .32 + .68 * smoothstep(-.60,.82,ribbon);
+        color += (vec3(1.1,.35,.070) * body * .52 + vec3(1.45,.77,.22) * center * .72)
+          * envelope * breaks * lampAmount;
       }
     }
     gl_FragColor = vec4(atmospheric(color,pos), 1.);
@@ -297,15 +301,42 @@ const mistFragment = /* glsl */ `
     float ribbons = paintNoise(p * vec2(.18,.50) - vec2(filmTime * .13,.0));
     float billows = paintNoise(p * vec2(.072,.19) + vec2(0.,filmTime * .055));
     float distanceToEye = distance(cameraPosition,mistWorld);
-    float fade = smoothstep(8.,25.,distanceToEye) * (1. - smoothstep(.90,1.06,rim));
-    float alpha = smoothstep(.31,.78,ribbons * .62 + billows * .38) * fade * .22;
-    gl_FragColor = vec4(mix(skyMid,vec3(.38,.43,.59),.35),alpha * smoothstep(.18,.55,starAmount));
+    float fade = smoothstep(14.,31.,distanceToEye) * (1. - smoothstep(.94,1.06,rim));
+    float alpha = smoothstep(.28,.74,ribbons * .62 + billows * .38) * fade * .27;
+    gl_FragColor = vec4(mix(skyMid,vec3(.53,.60,.72),.41),alpha * smoothstep(.14,.56,starAmount));
     #include <colorspace_fragment>
   }
 `;
 
-export function Ground({ uniforms, contactMap, contactSpan }: {
-  uniforms: PaintUniforms; contactMap: Texture; contactSpan: number;
+const shoreMistVertex = /* glsl */ `
+  varying vec2 mistUV;
+  void main() {
+    mistUV = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+  }
+`;
+
+const shoreMistFragment = /* glsl */ `
+  varying vec2 mistUV;
+  uniform float filmTime, starAmount;
+  uniform vec3 skyMid, skyHorizon;
+  ${paintNoise}
+  void main() {
+    vec2 p = mistUV;
+    float body = paintNoise(p * vec2(5.3,3.1) - vec2(filmTime*.057,0.));
+    float streak = paintNoise(vec2(p.x * 10.6 - filmTime*.13,p.y * 4.9));
+    float y = p.y + .11 * (body - .5);
+    float vertical = smoothstep(.025,.31,y) * (1. - smoothstep(.28,.88,y));
+    float ends = smoothstep(0.,.15,p.x) * (1. - smoothstep(.86,1.,p.x));
+    float alpha = vertical * ends * smoothstep(.15,.74,.64 * body + .36 * streak);
+    vec3 color = mix(skyMid,skyHorizon,.39) * .67 + vec3(.15,.14,.20);
+    gl_FragColor = vec4(color,alpha * smoothstep(.12,.58,starAmount) * .25);
+    #include <colorspace_fragment>
+  }
+`;
+
+export function Ground({ uniforms, contactMap, contactSpan, lakeMirror, mirrorRiseSpan }: {
+  uniforms: PaintUniforms; contactMap: Texture; contactSpan: number; lakeMirror: Texture; mirrorRiseSpan: number;
 }) {
   const ground = useMemo(groundGeometry, []);
   const water = useMemo(() => [waterGeometry("lake"), waterGeometry("river"), waterGeometry("race")], []);
@@ -315,22 +346,30 @@ export function Ground({ uniforms, contactMap, contactSpan }: {
     lights: true, vertexShader: groundVertex, fragmentShader: groundFragment,
   }), [uniforms, contactMap, contactSpan]);
   const waterMaterials = useMemo(() => water.map((_, i) => new ShaderMaterial({
-    uniforms: { ...uniforms, waterKind: { value: i } }, vertexShader: waterVertex, fragmentShader: waterFragment,
-  })), [uniforms, water]);
+    uniforms: { ...uniforms, waterKind: { value: i }, lakeMirror: { value: lakeMirror }, mirrorRiseSpan: { value: mirrorRiseSpan } },
+    vertexShader: waterVertex, fragmentShader: waterFragment,
+  })), [uniforms, water, lakeMirror, mirrorRiseSpan]);
   const mist = useMemo(() => new ShaderMaterial({
     uniforms, vertexShader: mistVertex, fragmentShader: mistFragment, transparent: true, depthWrite: false,
+  }), [uniforms]);
+  const curtainGeometry = useMemo(() => new PlaneGeometry(44,2.6), []);
+  const curtainMaterial = useMemo(() => new ShaderMaterial({
+    uniforms, vertexShader: shoreMistVertex, fragmentShader: shoreMistFragment, transparent: true, depthWrite: false,
   }), [uniforms]);
   useEffect(() => () => {
     ground.dispose();
     water.forEach((geometry) => geometry.dispose());
     groundMaterial.dispose();
     mist.dispose();
+    curtainGeometry.dispose();
+    curtainMaterial.dispose();
     waterMaterials.forEach((material) => material.dispose());
-  }, [ground, groundMaterial, mist, water, waterMaterials]);
+  }, [ground, groundMaterial, mist, curtainGeometry, curtainMaterial, water, waterMaterials]);
 
   return <>
     <mesh geometry={ground} material={groundMaterial} receiveShadow />
     <mesh geometry={water[0]} material={mist} renderOrder={7} />
+    <mesh geometry={curtainGeometry} material={curtainMaterial} position={[-76,.91,-54.2]} rotation-y={.37} renderOrder={8} />
     {water.map((geometry, i) => <mesh key={i} geometry={geometry} material={waterMaterials[i]} renderOrder={4} />)}
   </>;
 }

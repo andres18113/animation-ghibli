@@ -18,7 +18,7 @@ const skyVertex = /* glsl */ `
 const skyFragment = /* glsl */ `
   varying vec3 ray;
   uniform vec3 skyZenith, skyMid, skyHorizon, hazeColor, sunDir, sunColor;
-  uniform float starAmount, dawnAmount;
+  uniform float starAmount, dawnAmount, sunsetAmount;
   ${paintNoise}
   void main() {
     vec3 d = normalize(ray);
@@ -41,6 +41,8 @@ const skyFragment = /* glsl */ `
     float shaftAngle = atan(rays.y,rays.x + .0001);
     float shaft = pow(.5 + .5 * sin(shaftAngle * 9. + .74 * sin(shaftAngle * 3.)),5.);
     color += sunColor * dawnAmount * .14 * shaft * exp(-offSun * 5.) * smoothstep(.006,.05,offSun);
+    float sunsetHorizon = exp(-pow((elevation - .085) * 7.5,2.)) * exp(-offSun * 9.2);
+    color += vec3(1.,.49,.24) * sunsetAmount * sunsetHorizon * .28;
     vec3 evening = normalize(vec3(-.48,.27,-.84));
     float offStar = 1. - dot(d,evening);
     float eveningStar = (.96 * exp(-offStar * 460000.) + .20 * exp(-offStar * 24000.));
@@ -212,8 +214,8 @@ const seaBanks: Bank[] = [
   [-65, 99, -38, 44, 16, 48], [55, 96, 5, 49, 16, 42],
   [-19, 91, -38, 58, 17, 43], [103, 101, -85, 51, 17, 44],
   [-106, 100, -100, 52, 20, 45], [12, 98, -124, 66, 13, 46],
-  [-47, 102, -166, 52, 19, 47], [70, 100, -193, 55, 16, 49],
-  [-10, 103, -225, 67, 16, 50], [-154, 105, -222, 76, 22, 51],
+  [-47, 102, -166, 52, 19, 47], [102, 96, -193, 51, 16, 49],
+  [-54, 91, -225, 59, 16, 50], [-154, 105, -222, 76, 22, 51],
   [169, 105, -272, 80, 25, 52], [-76, 104, -307, 72, 17, 53],
   [54, 105, -336, 94, 18, 54], [-198, 105, -370, 93, 17, 55],
   [173, 106, -424, 84, 20, 56], [-41, 106, -457, 142, 23, 57],

@@ -13,8 +13,8 @@ const cameras: readonly Key[][] = [
   [
     [0, [-16, 111, -27], [-23, 168, -233], 46],
     [2.3, [-18, 132, -68], [-14, 171, -234], 45],
-    [5.4, [-12, 148, -135], [4, 174, -230], 47],
-    [6.7, [-8, 105, -177], [15, 77, -238], 53],
+    [5.5, [-13, 146, -114], [6.5, 157, -230], 46],
+    [6.7, [-8, 105, -158], [15, 77, -238], 53],
   ],
   [
     [6.7, [-14, 34, 101], [-12, 10, -26], 43],
@@ -27,9 +27,9 @@ const cameras: readonly Key[][] = [
     [23.8, [19, 7.4, 43], [-10, 4.7, 18], 42],
   ],
   [
-    [23.8, [51, 2.65, 62], [34, 6.5, -10], 49],
-    [30.9, [54, 3.55, 60], [33, 7.1, -12], 48],
-    [39.6, [56, 6.9, 58], [31, 7.3, -13], 46],
+    [23.8, [51, 2.65, 62], [34, 7.9, -10], 49],
+    [30.9, [54, 3.55, 60], [33, 8.4, -12], 48],
+    [39.6, [56, 6.9, 58], [31, 8.8, -13], 46],
   ],
   [
     [39.6, [-60.2, 2.73, -15.8], [-80, 7.0, -60], 55],
@@ -137,13 +137,13 @@ const dusk: Palette = {
 };
 const blueHour: Palette = {
   ...dusk, sunDir: normalized([-0.56, 0.045, -0.82]), sunColor: rgb(0xeab7b5),
-  zenith: rgb(0x162551), mid: rgb(0x4e5c98), horizon: rgb(0xb48fa6), fog: rgb(0x617393),
+  zenith: rgb(0x162551), mid: rgb(0x6463a7), horizon: rgb(0xeba993), fog: rgb(0x617393),
   ambient: 0.41, sunlight: 0.26, exposure: 0.97, stars: 0.95, fireflies: 1.0, windowGlow: 1.0,
 };
 const sunset: Palette = {
-  ...dusk, sunDir: normalized([0.22, 0.15, 0.96]), sunColor: rgb(0xffbf76),
-  zenith: rgb(0x445d96), mid: rgb(0xaf7684), horizon: rgb(0xffbc75), fog: rgb(0x93a3ba),
-  ambient: 0.58, sunlight: 1.24, fogDensity: 0.00345, exposure: 1.08, stars: 0, fireflies: 0.24, windowGlow: 0.95,
+  ...dusk, sunDir: normalized([0.22, 0.15, 0.96]), sunColor: rgb(0xffb578),
+  zenith: rgb(0x445d96), mid: rgb(0xaf7684), horizon: rgb(0xffb679), fog: rgb(0x93a3ba),
+  ambient: 0.58, sunlight: 1.24, fogDensity: 0.00345, exposure: 1.08, stars: 0, fireflies: 0.24, windowGlow: 1,
 };
 
 function blendPalette(a: Palette, b: Palette, u: number): Palette {
@@ -164,7 +164,7 @@ export function lightingAt(t: number): Palette {
     case 2: return blendPalette(lateMorning, afternoon, 0.25 * smooth(19.5, 23.8, t));
     case 3: return blendPalette(afternoon, sunset, 0.22 * smooth(30, 39.6, t));
     case 4: return blendPalette(dusk, blueHour, smooth(40.1, 49.9, t));
-    default: return blendPalette(sunset, dusk, 0.075 * smooth(54, 60, t));
+    default: return { ...blendPalette(sunset, dusk, 0.075 * smooth(54, 60, t)), windowGlow: 1 };
   }
 }
 

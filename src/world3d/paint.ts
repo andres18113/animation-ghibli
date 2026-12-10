@@ -74,7 +74,7 @@ export const paintLighting = /* glsl */ `
   uniform vec3 sunColor;
   uniform vec3 skyMid;
   uniform float sunLevel;
-  uniform float ambientLevel;
+  uniform float ambientLevel, sunsetAmount;
   float celBand(float n) {
     float halfLambert = .5 + .5 * n;
     return .16 + .34 * smoothstep(.45, .58, halfLambert)
@@ -83,8 +83,11 @@ export const paintLighting = /* glsl */ `
   vec3 celSurface(vec3 color, float band, float visibility) {
     float lit = band * visibility;
     vec3 fill = mix(vec3(.56,.67,1.05),vec3(.94,.94,1.06),lit);
-    vec3 lavenderBounce = vec3(.015,.013,.037) * ((1. - visibility) * ambientLevel);
-    return color * (ambientLevel * fill + sunColor * (sunLevel * .76 * lit)) + lavenderBounce;
+    fill = mix(fill,mix(vec3(.69,.53,1.10),vec3(1.05,.91,.97),lit),sunsetAmount * .82);
+    vec3 lavenderBounce = mix(vec3(.015,.013,.037),vec3(.029,.016,.064),sunsetAmount);
+    vec3 warmBounce = vec3(.26,.102,.029) * sunsetAmount * (.39 + lit * .61);
+    return color * (ambientLevel * fill + sunColor * (sunLevel * .76 * lit) + warmBounce)
+      + lavenderBounce * ((1. - visibility) * ambientLevel);
   }
 `;
 

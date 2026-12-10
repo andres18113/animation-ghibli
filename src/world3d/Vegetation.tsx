@@ -1,25 +1,27 @@
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import {
-  BufferAttribute, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, Group, IcosahedronGeometry, LinearFilter, RedFormat,
+  BufferAttribute, BufferGeometry, Color, CylinderGeometry, DataTexture, DoubleSide, Group, IcosahedronGeometry, LinearFilter, RedFormat, RGBAFormat, RepeatWrapping, SphereGeometry,
   InstancedMesh, MeshStandardMaterial, Object3D, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Material,
 } from "three";
 import { rng } from "../video/lib/motion";
 import { footpathDistance, groundPoint } from "./Ground";
 import {
-  COTTAGE, DOCK, GREAT_TREE, MILL, OBSERVATORY, WATER_LEVEL,
+  COTTAGE, DOCK, GREAT_TREE, LAKE, MILL, OBSERVATORY, WATER_LEVEL,
   lakeDistance, riverDistance, riverX, terrainHeight,
 } from "./landmarks";
 import { atmosphere, paintLighting, type PaintUniforms } from "./paint";
 import { cameraAt, SHOT_BOUNDARIES } from "./shots";
 
 type Stamp = { object: Object3D; color: Color };
-type Species = "oak" | "cypress" | "thicket" | "fruit";
-type Plant = [x: number, z: number, size: number, species: Species, seed: number];
+type Species = "oak" | "cypress" | "fir" | "thicket" | "fruit";
+type ForestLayer = "bank" | "ridge";
+type Plant = [x: number, z: number, size: number, species: Species, seed: number, layer?: ForestLayer];
 type Contact = [x: number, z: number, width: number, depth: number, strength: number];
 
 const crowns: Record<Species, string[]> = {
   oak: ["#234737", "#39653a", "#4b803e", "#659447", "#84a84c", "#a4bb54"],
   cypress: ["#12392f", "#215742", "#306e4c", "#438653", "#579354", "#76ad63"],
+  fir: ["#102c36", "#224847", "#2e6155", "#457464", "#618a69", "#809d75"],
   thicket: ["#204534", "#355d39", "#4d793d", "#669044", "#81a04f", "#a2af59"],
   fruit: ["#3b5635", "#5d7d46", "#78974a", "#a0af56", "#b6c766", "#e5c799"],
 };
@@ -56,17 +58,27 @@ function timber(stamps: Stamp[], from: Vector3, to: Vector3, radius: number, pig
   stamps.push({ object, color: new Color(pigment) });
 }
 
-function tree([x, z, height, species, seed]: Plant, branches: Stamp[], leaves: Stamp[], distant: boolean) {
+function tree([x, z, height, species, seed, layer]: Plant, branches: Stamp[], leaves: Stamp[], distant: boolean) {
   const random = rng(seed);
   const colors = crowns[species];
   const ground = groundPoint(x, z, -.105);
-  const cypress = species === "cypress";
+  const fir = species === "fir";
+  const cypress = species === "cypress" || fir;
   const shrub = species === "thicket";
   const fruit = species === "fruit";
   const yaw = random() * Math.PI * 2;
+  const appearance = rng(seed ^ 914849);
+  const hueShift = (appearance() - .5) * .16;
+  const valueShift = .88 + appearance() * .24;
+  const crownWidth = .81 + appearance() * .40;
+  const crownDepth = .76 + appearance() * .44;
+  const lean = (appearance() - .5) * .15;
+  const blueWash = new Color("#446780");
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
   const at = (dx: number, y: number, dz: number) => ground.clone().add(new Vector3(
-    height * (dx * cos + dz * sin), height * y, height * (dz * cos - dx * sin),
+    height * (dx * crownWidth * cos + dz * crownDepth * sin + lean * y * y),
+    height * y,
+    height * (dz * crownDepth * cos - dx * crownWidth * sin),
   ));
   const trunk = height * (cypress ? .052 : fruit ? .073 : .091);
   const knee = at(.025, .12, -.021);
@@ -79,23 +91,27 @@ function tree([x, z, height, species, seed]: Plant, branches: Stamp[], leaves: S
   const puff = (dx: number, y: number, dz: number, width: number, tall: number, tone: number) => {
     const index = Math.min(colors.length - 1, Math.max(0, tone - Number(distant) + Number(random() > .72)));
     const radius = height * width;
-    leaves.push(stamp(at(dx, y, dz), new Vector3(radius, radius * tall, radius * (.73 + .35 * random())),
-      colors[index], random() * 6.28, (random() - .5) * .74));
+    const leaf = stamp(at(dx, y, dz), new Vector3(radius, radius * tall, radius * (.73 + .35 * random())),
+      colors[index], random() * 6.28, (random() - .5) * .74);
+    leaf.color.offsetHSL(hueShift, 0, 0).multiplyScalar(valueShift);
+    if (layer === "bank") leaf.color.multiplyScalar(.75);
+    if (layer === "ridge") leaf.color.lerp(blueWash, .29);
+    leaves.push(leaf);
   };
 
   if (cypress) {
     timber(branches, fork, at(.02, .91, 0), trunk * .54, barkColors[0]);
-    const levels = distant ? 4 : 5;
-    for (let layer = 0; layer < levels; layer++) {
-      const u = layer / (levels - 1);
-      const spread = .185 - .105 * u;
-      const y = .33 + .60 * u;
-      puff(.03 * Math.sin(layer), y, 0, spread * 1.03, 1.44, 1);
+    const levels = fir ? 6 : distant ? 4 : 5;
+    for (let tier = 0; tier < levels; tier++) {
+      const u = tier / (levels - 1);
+      const spread = fir ? .235 * (1 - u * .92) : .185 - .105 * u;
+      const y = (fir ? .29 : .33) + (fir ? .73 : .60) * u;
+      puff(.03 * Math.sin(tier), y, 0, spread * 1.03, fir ? .85 : 1.44, 1);
       const count = distant ? 3 : 5;
       for (let i = 0; i < count; i++) {
-        const a = i / count * 6.283 + layer * 1.9;
+        const a = i / count * 6.283 + tier * 1.9;
         puff(Math.cos(a) * spread * .70, y + .068 * random(), Math.sin(a) * spread * .70,
-          spread * (.60 + .25 * random()), 1.1 + .55 * random(), 2 + i % 3);
+          spread * (.60 + .25 * random()), fir ? .42 + .45 * random() : 1.1 + .55 * random(), 2 + i % 3);
       }
     }
     return;
@@ -130,8 +146,8 @@ function tree([x, z, height, species, seed]: Plant, branches: Stamp[], leaves: S
   }
 }
 
-function lumpyGeometry(detail: number, seed: number) {
-  const geometry = new IcosahedronGeometry(1, detail);
+function lumpyGeometry(detail: number, seed: number, shore = false) {
+  const geometry = shore ? new SphereGeometry(1,8,4) : new IcosahedronGeometry(1,detail);
   const positions = geometry.getAttribute("position");
   const normals = geometry.getAttribute("normal");
   for (let i = 0; i < positions.count; i++) {
@@ -168,6 +184,91 @@ const groves = [
   { x: -90, z: 63, rx: 33, rz: 23, count: 21, seed: 852 },
   { x: -13, z: 89, rx: 23, rz: 13, count: 13, seed: 521 },
 ];
+
+const groveSpecies: readonly Species[] = ["oak", "cypress", "thicket", "fruit", "fir"];
+
+// Broken stands step up from the shore to the ridge, with openings between groups.
+function lakeForest() {
+  const stands: readonly [number, number, number, number, number, ForestLayer, readonly Species[]][] = [
+    [-108,-48,8,7,8,"bank",["oak","fruit","thicket","cypress"]],
+    [-98,-58,6,5,9,"bank",["oak","oak","thicket","fir"]],
+    [-83,-63,8,4,10,"bank",["thicket","oak","fruit","fir"]],
+    [-66,-63,6,3,7,"bank",["oak","cypress","thicket","fruit"]],
+    [-53,-60,6,5,7,"bank",["oak","fir","thicket","fruit"]],
+    [-117,-69,10,7,15,"ridge",["fir","cypress","oak","thicket","fruit"]],
+    [-99,-75,8,6,12,"ridge",["fir","oak","cypress","fruit","thicket"]],
+    [-79,-81,9,6,13,"ridge",["cypress","oak","fir","fruit","thicket"]],
+    [-53,-86,7,6,11,"ridge",["cypress","fir","oak","fruit","thicket"]],
+  ];
+  const random = rng(40589);
+  return stands.map(([cx,cz,rx,rz,count,layer,species], stand) => {
+    const plants: Plant[] = [];
+    for (let i = 0; i < count * 8 && plants.length < count; i++) {
+      const x = cx + (random() - .5) * 2 * rx, z = cz + (random() - .5) * 2 * rz;
+      if (lakeDistance(x,z) < 1.028 || riverDistance(x,z) < 5.2 || terrainHeight(x,z) < .22
+        || plants.some(([px,pz]) => Math.hypot(px - x,pz - z) < 2.85)) continue;
+      const kind = species[(plants.length + stand) % species.length];
+      const base = kind === "fir" ? 10.5 : kind === "cypress" ? 7.9 : kind === "oak" ? 7.1 : kind === "fruit" ? 4.8 : 2.85;
+      plants.push([x,z,base * (layer === "bank" ? 1.11 : .84),kind,85031 + stand * 117 + i * 41,layer]);
+    }
+    return plants;
+  });
+}
+
+// Angle and rise-over-run from the reflected dusk camera. Terrain occupies the low band
+// and the projected crowns add the recognizable jagged edge, with depth stored in green.
+export const MIRROR_RISE_SPAN = .92;
+function lakeMirrorTexture(crowns: Stamp[]) {
+  const width = 768, height = 144;
+  const data = new Uint8Array(width * height * 4);
+  const [eyeX, eyeY, eyeZ] = cameraAt(2800 / 60).position;
+  const mirrorY = WATER_LEVEL * 2 - eyeY;
+  const turn = 2 * Math.PI;
+  const toRow = (slope: number) => slope / MIRROR_RISE_SPAN * height;
+  const put = (col: number,row: number,alpha: number,depth: number) => {
+    const i = (row * width + (col + width) % width) * 4;
+    if (alpha > data[i] || (alpha > 0 && alpha === data[i] && depth < data[i + 1])) {
+      data[i] = alpha;
+      data[i + 1] = depth;
+    }
+  };
+  for (let col = 0; col < width; col++) {
+    const angle = ((col + .5) / width - .5) * turn;
+    const dx = Math.sin(angle), dz = -Math.cos(angle);
+    if (dz > -.10) continue;
+    let ridge = 0;
+    for (let distance = 21; distance < 135; distance += 2.4) {
+      const x = eyeX + dx * distance, z = eyeZ + dz * distance;
+      if (z > LAKE.z - 5 || lakeDistance(x,z) < 1) continue;
+      ridge = Math.max(ridge,(terrainHeight(x,z) - mirrorY) / distance);
+    }
+    const top = Math.min(height,Math.ceil(toRow(ridge)));
+    for (let row = 0; row < top; row++) put(col,row,196,163);
+  }
+  for (const { object } of crowns) {
+    const dx = object.position.x - eyeX, dz = object.position.z - eyeZ;
+    if (dz > -22) continue;
+    const distance = Math.hypot(dx,dz);
+    if (distance > 151) continue;
+    const center = (Math.atan2(dx,-dz) / turn + .5) * width;
+    const rowCenter = toRow((object.position.y - mirrorY) / distance);
+    const rx = Math.max(.85,Math.atan2(Math.max(object.scale.x,object.scale.z) * .94,distance) / turn * width);
+    const ry = Math.max(.85,toRow(object.scale.y / distance));
+    const depth = Math.round(Math.min(1,Math.max(0,(distance - 30) / 110)) * 255);
+    for (let row = Math.max(0,Math.floor(rowCenter - ry)); row < Math.min(height,Math.ceil(rowCenter + ry)); row++) {
+      for (let col = Math.floor(center - rx); col < Math.ceil(center + rx); col++) {
+        const edge = ((col + .5 - center) / rx) ** 2 + ((row + .5 - rowCenter) / ry) ** 2;
+        if (edge < 1) put(col,row,Math.round(255 * Math.min(1,(1 - edge) * 8)),depth);
+      }
+    }
+  }
+  const map = new DataTexture(data,width,height,RGBAFormat);
+  map.wrapS = RepeatWrapping;
+  map.minFilter = LinearFilter;
+  map.magFilter = LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
 
 function nearBuilding(x: number, z: number) {
   return (
@@ -210,6 +311,7 @@ export function makeValleyTrees() {
   const distantBranches = new CylinderGeometry(.64, 1, 1, 5, 1, true);
   const leafGeometry = lumpyGeometry(0, 5.7);
   const nearLeaves = lumpyGeometry(1, 5.7);
+  const shoreLeaves = lumpyGeometry(1, 7.4, true);
   const bark = new MeshStandardMaterial({ roughness: 1 });
   const foliage = new MeshStandardMaterial({ roughness: 1 });
   foliage.userData.paintCanopy = true;
@@ -218,16 +320,19 @@ export function makeValleyTrees() {
     [OBSERVATORY.x, OBSERVATORY.z, 8, 7, .58], [GREAT_TREE.x, GREAT_TREE.z, 15, 12, .70],
     [-6, -8, 7.5, 4, .47],
   ];
+  const reflectionCrowns: Stamp[] = [];
   const addTrees = (plants: Plant[], geometry: BufferGeometry) => {
     const branches: Stamp[] = [];
     const leaves: Stamp[] = [];
-    for (const plant of plants) {
-      tree(plant, branches, leaves, geometry === leafGeometry);
-      const [x, z, height, species] = plant;
-      const spread = height * (species === "cypress" ? .39 : .66);
-      contacts.push([x, z, spread, spread * .89, .49], [x, z, height * .2, height * .2, .58]);
+    if (!plants.length) return;
+    for (const [x,z,base,species,seed,layer] of plants) {
+      const height = base * (.6 + .9 * rng(seed ^ 583923)());
+      tree([x,z,height,species,seed,layer],branches,leaves,geometry === leafGeometry);
+      const spread = height * (species === "cypress" || species === "fir" ? .39 : .66);
+      contacts.push([x,z,spread,spread * .89,.49],[x,z,height * .2,height * .2,.58]);
     }
-    const branchMesh = batch(geometry === leafGeometry ? distantBranches : branchGeometry, bark, branches);
+    reflectionCrowns.push(...leaves);
+    const branchMesh = batch(geometry === nearLeaves ? branchGeometry : distantBranches,bark,branches);
     const canopy = batch(geometry, foliage, leaves, .65);
     branchMesh.castShadow = true;
     branchMesh.receiveShadow = true;
@@ -236,6 +341,7 @@ export function makeValleyTrees() {
     group.add(branchMesh, canopy);
   };
   for (let start = 0; start < distinctTrees.length; start += 3) addTrees(distinctTrees.slice(start, start + 3), nearLeaves);
+  for (const stand of lakeForest()) addTrees(stand,stand[0]?.[5] === "bank" ? shoreLeaves : leafGeometry);
   for (const { x, z, rx, rz, count, seed } of groves) {
     const random = rng(seed);
     const plants: Plant[] = [];
@@ -246,13 +352,17 @@ export function makeValleyTrees() {
       const [cx, cz] = centers[i % centers.length];
       const px = cx + r * Math.cos(a) * rx * .43;
       const pz = cz + r * Math.sin(a) * rz * .54;
-      if (terrainHeight(px, pz) < .05 || lakeDistance(px, pz) < 1.035 || riverDistance(px, pz) < 5.2
+      if ((px > -126 && px < -48 && pz < -43 && pz > -92)
+        || terrainHeight(px,pz) < .05 || lakeDistance(px,pz) < 1.035 || riverDistance(px,pz) < 5.2
         || nearBuilding(px, pz) || footpathDistance(px, pz) < 1.9
         || plants.some(([ax, az]) => Math.hypot(ax - px, az - pz) < 2.85)) continue;
       const choice = random();
-      const species = choice > .56 ? "cypress" : choice > .20 ? "oak" : "thicket";
-      const height = species === "cypress" ? 7 + 6 * random() : species === "oak" ? 5.2 + 4.7 * random() : 2.8 + 3.2 * random();
-      plants.push([px, pz, height, species, seed + i * 31]);
+      const species = plants.length < groveSpecies.length ? groveSpecies[(plants.length + seed) % groveSpecies.length]
+        : choice > .83 ? "fir" : choice > .59 ? "cypress" : choice > .30 ? "oak" : choice > .12 ? "thicket" : "fruit";
+      const variation = random();
+      const height = species === "fir" ? 8.2 + 5.5 * variation : species === "cypress" ? 6.8 + 4.9 * variation
+        : species === "oak" ? 5.4 + 4.7 * variation : species === "fruit" ? 3.7 + 3.1 * variation : 2.7 + 3.3 * variation;
+      plants.push([px,pz,height,species,seed + i * 31]);
     }
     const cells = new Map<string, Plant[]>();
     for (const plant of plants) {
@@ -305,7 +415,7 @@ export function makeValleyTrees() {
     }
   }
   group.add(batch(leafGeometry, foliage, shrubs, .65), batch(rockGeometry, rockMaterial, stones));
-  return { group, contacts: contactTexture(contacts) };
+  return { group, contacts: contactTexture(contacts), lakeMirror: lakeMirrorTexture(reflectionCrowns) };
 }
 
 const grassVertex = /* glsl */ `
@@ -315,20 +425,24 @@ const grassVertex = /* glsl */ `
   uniform float filmTime;
   varying vec3 plantWorld;
   varying vec3 plantColor;
-  varying float heightOnStem;
+  varying float heightOnStem, windSheen;
   void main() {
     vec4 world = instanceMatrix * vec4(position,1.);
     vec3 root = instanceMatrix[3].xyz;
-    float front = sin(filmTime * 2.1 - root.x * .39 - root.z * .19);
-    float swell = sin(filmTime * 1.03 - root.x * .11 + root.z * .08);
-    float gust = smoothstep(-.68,.89,front + swell * .48);
-    float bend = (.10 + gust * .38 + swell * .078) * position.y * position.y;
-    world.xz += vec2(bend, .43 * bend);
+    float wave = filmTime * 2.45 - root.x * .28 - root.z * .47;
+    float swell = sin(filmTime * .84 - root.x * .093 + root.z * .14);
+    float gust = smoothstep(-.47,.96,sin(wave + swell * .59));
+    float eddy = sin(filmTime * 3.4 + root.x * 2.30 + root.z * 1.47);
+    float bend = (.039 + gust * .29 + .036 * eddy) * position.y * position.y;
+    world.xz += vec2(bend,.59 * bend);
+    world.y -= bend * .21;
     plantWorld = world.xyz;
-    plantColor = pigment * instanceColor * (1. + .12 * gust * position.y);
+    plantColor = pigment * instanceColor;
     heightOnStem = position.y;
+    windSheen = gust;
     vec4 worldPosition = world;
     vec4 mvPosition = viewMatrix * worldPosition;
+    vec3 transformedNormal = mat3(viewMatrix) * vec3(0.,1.,0.);
     gl_Position = projectionMatrix * mvPosition;
     #include <shadowmap_vertex>
   }
@@ -342,18 +456,21 @@ const grassFragment = /* glsl */ `
   #include <shadowmask_pars_fragment>
   varying vec3 plantWorld;
   varying vec3 plantColor;
-  varying float heightOnStem;
+  varying float heightOnStem, windSheen;
   ${paintLighting}
   ${atmosphere}
   void main() {
-    float light = .50 + .5 * smoothstep(.19,.94,heightOnStem);
-    vec3 color = celSurface(plantColor,light,getShadowMask());
+    float tip = smoothstep(.19,.94,heightOnStem);
+    float direct = getShadowMask();
+    vec3 color = celSurface(plantColor,.55 + .45 * tip,direct);
+    float grazing = pow(1. - abs(normalize(cameraPosition - plantWorld).y),1.8);
+    color += plantColor * vec3(.64,.54,.14) * windSheen * grazing * tip * direct;
     gl_FragColor = vec4(atmospheric(color,plantWorld),1.);
     #include <colorspace_fragment>
   }
 `;
 
-function grassGeometry(flower: boolean, bladeCount = 4) {
+function grassGeometry(flower: boolean, bladeCount = 6) {
   const p: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
@@ -367,31 +484,31 @@ function grassGeometry(flower: boolean, bladeCount = 4) {
     const base = p.length / 3;
     const rx = Math.cos(angle);
     const rz = Math.sin(angle);
-    const length = flower ? .68 : [.74, .61, 1.0, .54][blade];
-    const width = flower ? .041 : [.165,.133,.123,.139][blade];
+    const length = flower ? .86 : [.91,.80,1.0,.72,.95,.84][blade];
+    const width = flower ? .017 : [.046,.036,.035,.042,.026,.033][blade];
+    const lean = flower ? .18 : [.29,.35,.18,.33,.24,.27][blade];
     for (let row = 0; row < 3; row++) {
       const u = row / 3;
-      const lean = blade === 2 ? .26 : .46;
-      const center = .06 * blade + u * u * lean;
-      const half = (0.73 + .34 * Math.sin(Math.PI * u) - .45 * u * u) * width;
-      const y = (1 - (1 - u) ** 1.40) * length;
-      const pigment = .49 + u * .67;
-      vertex(rx * center - rz * half,y,rz * center + rx * half,pigment * .8,pigment,pigment * .81);
-      vertex(rx * (center + half * .32),y,rz * (center + half * .32),pigment,pigment * 1.12,pigment);
-      vertex(rx * center + rz * half,y,rz * center - rx * half,pigment * .91,pigment,pigment * .79);
-      if (row) {
-        const a = base + (row - 1) * 3;
-        indices.push(a,a + 1,a + 3,a + 1,a + 4,a + 3,a + 1,a + 2,a + 4,a + 2,a + 5,a + 4);
+      const center = flower ? u * u * lean : .027 * blade + u * u * lean;
+      const half = width * (.48 + .49 * Math.sin(Math.PI * (u * .82 + .12))) * (1 - u * .49);
+      const y = u * length;
+      const intensity = .39 + .78 * u;
+      const r = intensity * (.55 + .64 * u), g = intensity * (1.05 + .16 * u), b = intensity * (.55 + .19 * u);
+      vertex(rx * center - rz * half,y,rz * center + rx * half,r,g,b);
+      vertex(rx * center + rz * half,y,rz * center - rx * half,r,g,b);
+      if (row > 0) {
+        const a = base + (row - 1) * 2;
+        indices.push(a,a + 1,a + 2,a + 1,a + 3,a + 2);
       }
     }
-    const tip = flower ? .39 : (blade === 2 ? .43 : .69);
-    vertex(rx * tip,length * (flower || blade === 2 ? 1 : .94),rz * tip,1.34,1.26,.87);
-    indices.push(base + 6,base + 7,base + 9,base + 7,base + 8,base + 9);
+    const tip = (flower ? 0 : .027 * blade) + lean;
+    vertex(rx * tip,length * (flower ? 1 : .985),rz * tip,1.37,1.34,.77);
+    indices.push(base + 4,base + 5,base + 6);
   }
   if (flower) {
     const first = p.length / 3;
-    const x = .39;
-    const y = .69;
+    const x = .18;
+    const y = .86;
     const z = 0;
     for (let petal = 0; petal < 5; petal++) {
       const angle = petal / 5 * Math.PI * 2;
@@ -413,9 +530,9 @@ function grassGeometry(flower: boolean, bladeCount = 4) {
 }
 
 const grassPatches = [
-  { x: 44, z: 50, rx: 28, rz: 29, count: 3250, seed: 819, size: 1.16 },
-  { x: 56, z: 62, rx: 15, rz: 14, count: 1660, seed: 662, size: 1.31 },
-  { x: 53, z: 18, rx: 26, rz: 20, count: 890, seed: 631, size: .98 },
+  { x: 44, z: 50, rx: 28, rz: 29, count: 5670, seed: 819, size: 1 },
+  { x: 56, z: 62, rx: 15, rz: 14, count: 3080, seed: 662, size: 1.02 },
+  { x: 53, z: 18, rx: 26, rz: 20, count: 1510, seed: 631, size: .9 },
   { x: 19, z: 40, rx: 19, rz: 23, count: 730, seed: 409, size: .81 },
   { x: -69, z: -14, rx: 17, rz: 14, count: 460, seed: 260, size: .73 },
   { x: -47, z: 31, rx: 19, rz: 15, count: 460, seed: 580, size: .69 },
@@ -428,13 +545,13 @@ function buildGrass(uniforms: PaintUniforms) {
   const grass = grassGeometry(false);
   const flower = grassGeometry(true);
   const sparse = grassGeometry(false, 1);
-  const middle = grassGeometry(false, 2);
+  const middle = grassGeometry(false, 3);
   const material = new ShaderMaterial({
     uniforms: { ...UniformsUtils.clone(UniformsLib.lights), ...uniforms },
     vertexShader: grassVertex, fragmentShader: grassFragment, side: DoubleSide, lights: true,
   });
   const grassColors = ["#91a94e", "#719444", "#688b46", "#a9ab57", "#7c9c47", "#608742", "#a1b862"];
-  const blossomColors = ["#e6c65e", "#f0ddb4", "#e6d8b0", "#c984a2", "#b38dca", "#dabb83"];
+  const blossomColors = ["#ebbd49", "#fff2cf", "#f1df94", "#dd88a5", "#efb0bf", "#f1f0d1"];
   const tiles = new Map<string, { grass: Stamp[]; flowers: Stamp[] }>();
   for (const { x, z, rx, rz, count, seed, size } of grassPatches) {
     const random = rng(seed);
@@ -450,18 +567,18 @@ function buildGrass(uniforms: PaintUniforms) {
       const tile = tiles.get(key) ?? { grass: [], flowers: [] };
       tiles.set(key, tile);
       const color = grassColors[Math.floor(random() * grassColors.length)];
-      const patchHeight = .78 + .28 * Math.sin(px * .36 + pz * .24) * Math.sin(pz * .43);
-      const h = size * (.36 + .59 * random()) * patchHeight;
-      const w = (.39 + h * .73) * (.83 + .48 * random());
+      const patchHeight = .97 + .11 * Math.sin(px * .36 + pz * .24) * Math.sin(pz * .43);
+      const h = Math.max(.51,Math.min(1.10,size * (.58 + .54 * random()) * patchHeight));
+      const w = (.63 + h * .49) * (.80 + .34 * random());
       tile.grass.push(stamp(new Vector3(px,py - .042,pz), new Vector3(w,h,w), color, angle, (random() - .5) * .27));
       const blossom = Math.sin(px * .44 + pz * .28) * Math.sin(pz * .49 + px * .12);
-      if (blossom > .34 && random() < .24) {
+      if (blossom > .41 && random() < .20) {
         const hue = .5 + .5 * Math.sin(px * .26 - pz * .21);
         const tint = blossomColors[Math.min(blossomColors.length - 1, Math.floor(hue * blossomColors.length))];
         for (let j = 0; j < 1 + Math.floor(blossom * 3); j++) {
           const fx = px + (random() - .5) * .82, fz = pz + (random() - .5) * .82;
-          const size = .47 + .38 * random();
-          tile.flowers.push(stamp(groundPoint(fx,fz),new Vector3(size,size * 1.12,size),tint,random() * 6.28));
+          const size = .68 + .42 * random();
+          tile.flowers.push(stamp(groundPoint(fx,fz),new Vector3(size,size * 1.10,size),tint,random() * 6.28));
         }
       }
     }
@@ -491,7 +608,7 @@ export function Vegetation({ uniforms, shot, trees }: {
       const { x: tileX, z: tileZ } = blades.boundingSphere!.center;
       const distance = Math.hypot(x - tileX, z - tileZ);
       blades.visible = distance < 67;
-      blades.geometry = distance < 21 ? meadow.grass : (shot === 3 && distance < 38) ? meadow.middle : meadow.sparse;
+      blades.geometry = (shot === 3 && distance < 24) ? meadow.grass : (distance < 18 || (shot === 3 && distance < 40)) ? meadow.middle : meadow.sparse;
       if (flowers) flowers.visible = distance < 45;
     }
   }, [meadow, shot]);
