@@ -1,23 +1,69 @@
 import React from "react";
+import { CatmullRomCurve3, Vector3 } from "three";
 import { rng } from "../../video/lib/motion";
 import { FlowSheet, type WaterPath } from "./FlowSheet";
 import { darkWood, roof, shutterWindow, steps, walls } from "./house";
 import { archOutline, masonry, ModelBuilder, ModelMeshes, palette, solid, tau, useModel, type Point, type PropOptions } from "./model";
 
-const axle: Point = [6.15, 2.71, 1.77];
+const axle: Point = [6.15, 2.00, 1.77];
 const radius = 2.55;
 const wheelWood = ["#805341", "#895841", "#916149", "#794c3f", "#9b6b4c"];
 
-// The tail of the trough is directly above the wheel's back rim.
-const chuteWater: WaterPath = (u, v, time) => {
-  const along = v * 6.38;
-  const spill = Math.max(0, (v - 0.86) / 0.14);
-  return [
-    axle[0] + (u - 0.5) * (0.74 + 0.17 * spill) + 0.035 * Math.sin(v * 8 - time * 2.4) * spill,
-    5.94 - along * 0.074 - 0.49 * spill ** 2 + 0.021 * Math.sin(v * 42 - time * 11 + u * 4),
-    -5.18 + along,
-  ];
+// The feeder follows the river race behind the mill, then turns across the axle beneath the paddles.
+const race = new CatmullRomCurve3([
+  [1.42, -6.20], [2.80, -4.43], [4.34, -2.47], [5.38, -0.59],
+  [5.40, 0.99], [5.80, 1.72], [6.72, 1.78], [7.62, 1.99],
+].map(([x, z]) => new Vector3(x, 0, z)));
+const raceWidth = (v: number) => 0.55 + 0.13 * (1 - v) + 0.25 * Math.max(0, (v - 0.84) / 0.16);
+const raceLevel = (v: number) => -0.345 - v * 0.097;
+
+function racePoint(across: number, v: number, height = 0): Point {
+  const point = race.getPointAt(v);
+  const tangent = race.getTangentAt(v);
+  const width = across * raceWidth(v);
+  return [point.x - tangent.z * width, raceLevel(v) + height, point.z + tangent.x * width];
+}
+
+const raceWater: WaterPath = (u, v, time) => {
+  const [x, y, z] = racePoint(u * 2 - 1, v);
+  const churn = Math.max(0, 1 - Math.abs(x - axle[0]) * 1.6 - Math.abs(z - axle[2]) * 1.4);
+  return [x, y + (0.017 + churn * 0.052) * Math.sin(v * 57 - time * 10 + u * 9), z];
 };
+
+function buildRace() {
+  const model = new ModelBuilder();
+  const timber = ["#745746", "#886349", "#9b7656"];
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 11; i++) {
+      const a = i * 0.068;
+      const b = a + 0.069;
+      model.timber(racePoint(side * 1.13, a, 0.16), racePoint(side * 1.13, b, 0.16),
+        0.19, 0.35, timber[i % timber.length], 0.018);
+      model.timber(racePoint(side * 1.20, a, 0.42), racePoint(side * 1.20, b, 0.42),
+        0.14, 0.12, "#ac8260", 0.014);
+      if (i % 2 === 0) {
+        model.timber(racePoint(side * 1.39, a, -0.90), racePoint(side * 1.20, a, 0.56),
+          0.24, 0.23, darkWood, 0.022);
+        model.stone(racePoint(side * 1.55, a, -0.34),
+          [0.39, 0.37, 0.34], "#8e8878", i + side * 2, 1);
+      }
+    }
+  }
+  for (const v of [0.07, 0.29, 0.51, 0.72]) {
+    model.timber(racePoint(-1.4, v, 0.52), racePoint(1.4, v, 0.52), 0.22, 0.19, "#8a654a");
+  }
+  for (const side of [-1, 1]) {
+    model.timber(racePoint(side * 1.16, 0.09, 0.22), racePoint(side * 1.16, 0.09, 1.44),
+      0.18, 0.20, "#745645");
+  }
+  model.timber(racePoint(-1.3, 0.09, 1.42), racePoint(1.3, 0.09, 1.42), 0.25, 0.20, "#8e684d");
+  for (let i = 0; i < 5; i++) {
+    const across = (i - 2) * 0.34;
+    model.timber(racePoint(across, 0.09, 0.28), racePoint(across, 0.09, 0.87),
+      0.13, 0.11, timber[i % timber.length], 0.01);
+  }
+  return model.finish();
+}
 
 function buildMill() {
   const model = new ModelBuilder();
@@ -57,30 +103,9 @@ function buildMill() {
     model.stone([x - 0.03, y + 0.43, z], [0.13, 0.118, 0.105], "#b09671", i + 8);
     model.round([x - 0.035, y + 0.37, z], [0.12, 0.047, 0.11], "#8d6746", 6);
   }
-  const tail = 0.63;
-  const head = -5.20;
-  const trough = (z: number) => 5.88 - 0.074 * (z - head);
-  for (const side of [-1, 1]) {
-    const x = axle[0] + side * 0.47;
-    model.timber([x, trough(head), head], [x - side * 0.015, trough(tail), tail],
-      0.27, 0.16, "#97674c");
-    model.timber([x, trough(head) + 0.13, head], [x - side * 0.01, trough(tail) + 0.13, tail],
-      0.085, 0.17, "#ad7b55", 0.013);
-  }
-  model.timber([axle[0], trough(head) - 0.12, head], [axle[0], trough(tail) - 0.12, tail],
-    0.15, 1.03, "#755043");
-  for (const z of [-4.79, -2.27, 0.12]) {
-    const top = trough(z) - 0.13;
-    for (const side of [-1, 1]) {
-      const x = axle[0] + side * 0.51;
-      model.timber([x + side * 0.26, 0.05, z + 0.01], [x, top, z], 0.19, 0.20, darkWood);
-      model.stone([x + side * 0.25, 0.15, z], [0.24, 0.20, 0.22], "#a18b79", Math.floor(z * 4));
-    }
-    model.timber([axle[0] - 0.57, top - 1.55, z], [axle[0] + 0.56, top - 0.24, z], 0.13, 0.16, "#8d5e47");
-    model.timber([axle[0] - 0.64, top, z], [axle[0] + 0.65, top - 0.03, z], 0.20, 0.22, darkWood);
-  }
-  model.timber([axle[0] + 0.03, 0.07, 2.61], [axle[0], 2.81, 2.61], 0.22, 0.21, "#765142");
-  model.timber([axle[0] + 0.91, 0.12, 2.61], [axle[0], 2.19, 2.61], 0.15, 0.19, "#886047");
+  model.timber([axle[0] + 0.03, 0.02, 2.61], [axle[0], axle[1] + 0.10, 2.61], 0.22, 0.21, "#765142");
+  model.timber([axle[0] + 0.91, 0.06, 2.61], [axle[0], axle[1] - 0.35, 2.61], 0.15, 0.19, "#886047");
+  model.timber([axle[0] + 0.08, 0.08, 0.79], [axle[0], axle[1] + 0.08, 0.79], 0.23, 0.23, "#765142");
   model.stone([axle[0], 0.18, 2.61], [0.38, 0.25, 0.35], "#ad9785", 4, 1);
   return model.finish({ grounded: true });
 }
@@ -123,11 +148,14 @@ function buildWheel() {
 export const WaterMill: React.FC<PropOptions> = ({ time = 0, windowGlow = 0 }) => {
   const mill = useModel(buildMill);
   const wheel = useModel(buildWheel);
+  const feeder = useModel(buildRace);
   return <group name="WaterMill">
     <ModelMeshes model={mill} windowGlow={windowGlow} />
-    <group position={axle} rotation-z={-0.45 * time}>
+    <ModelMeshes model={feeder} />
+    <group position={axle} rotation-z={0.45 * time}>
       <ModelMeshes model={wheel} />
     </group>
-    <FlowSheet path={chuteWater} time={time} speed={4.4} columns={8} rows={25} opacity={1} />
+    <FlowSheet path={raceWater} time={time} speed={4.4} columns={10} rows={42} opacity={1}
+      colors={["#4d9c96", "#d2e5cc"]} />
   </group>;
 };

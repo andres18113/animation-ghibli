@@ -3,35 +3,38 @@ import { Color } from "three";
 import { rng } from "../../video/lib/motion";
 import { cycle, Puffs } from "./atmosphere";
 import { FlowSheet, type WaterPath } from "./FlowSheet";
+import { IslandCamphor } from "./GreatTree";
 import { ModelBuilder, ModelMeshes, palette, solid, surface, tau, useModel, wedge, type Point, type PropOptions } from "./model";
 
+const meadowRim = 26.1;
 const layers = [
-  [4.4, 0.35, -5.4, 0.38, "#766b79"], [4.7, 2.1, -5.1, 0.44, "#786b78"],
-  [8.2, 4.4, -4.0, 0.69, "#867583"], [8.9, 4.9, -3.7, 0.56, "#957d82"],
-  [9.4, 6.6, -4.0, 0.84, "#897581"], [13.8, 9.0, -2.9, 0.95, "#a18988"],
-  [14.5, 9.4, -2.6, 0.75, "#7e6e7b"], [14.9, 11.2, -2.5, 1.2, "#907984"],
-  [18.3, 13.2, -1.4, 1.34, "#a38887"], [19.9, 13.55, -1.0, 0.83, "#b59b8f"],
-  [19.1, 14.14, -1.1, 0.59, "#887681"], [20.4, 16.9, -0.6, 1.28, "#967d85"],
-  [23.9, 18.5, -0.4, 0.91, "#b0948d"], [24.8, 18.76, 0.0, 0.56, "#bca291"],
-  [24.2, 19.45, 0.0, 0.87, "#8d7982"], [25.9, 21.7, 0.0, 1.19, "#a58b89"],
-  [27.2, 23.1, 0.2, 1.05, "#ae9388"], [27.7, 23.37, 0.2, 0.65, "#c1a48d"],
-  [27.0, 24.18, 0.1, 0.56, "#8f8476"], [28.4, 25.3, 0.0, 0.65, "#89916a"],
-  [28.3, 26.1, 0.0, 0.74, "#7a925c"],
+  [0.22, -30.0, -9.6, 0.12, "#6e6375"], [3.8, -26.0, -8.7, 0.62, "#75687c"],
+  [5.7, -20.2, -6.4, 0.98, "#897582"], [7.5, -18.8, -6.1, 0.77, "#a18588"],
+  [7.0, -17.8, -5.6, 0.71, "#6f6579"], [10.3, -10.5, -5.0, 1.72, "#947c85"],
+  [12.3, -9.4, -4.5, 1.33, "#aa8d89"], [11.8, -8.6, -4.5, 1.15, "#786a7b"],
+  [14.7, -1.9, -4.2, 1.84, "#907982"], [17.6, 0.0, -2.9, 1.62, "#aa8c89"],
+  [17.0, 0.8, -2.6, 1.51, "#7d7185"], [19.2, 7.4, -1.0, 1.72, "#987f89"],
+  [22.6, 9.1, -1.2, 1.37, "#b0948d"], [22.0, 10.14, -1.15, 1.34, "#827483"],
+  [24.6, 15.9, -0.7, 1.28, "#9c8289"], [26.3, 17.4, 0.0, 0.98, "#ba9c8c"],
+  [25.7, 18.1, 0.0, 1.08, "#8e7783"], [27.4, 22.7, 0.15, 1.06, "#a98e87"],
+  [27.0, 24.18, 0.1, 0.62, "#8f8476"], [28.4, 25.3, 0.0, 0.65, "#89916a"],
+  [28.3, meadowRim, 0.0, 0.74, "#7a925c"],
 ] as const;
 
 function ring(angle: number, index: number): Point {
   const [size, height, shift, wiggle] = layers[index];
-  const roughness = 1 + 0.065 * Math.sin(3 * angle + 0.8) + 0.050 * Math.cos(7 * angle - 0.7) +
-    0.028 * Math.sin(13 * angle + 0.11 * index) + 0.024 * Math.cos(angle * 21 - index * 0.47);
+  const cleft = Math.max(0, Math.sin(4 * angle + 0.13 * index - 0.6)) ** 9;
+  const roughness = 1 + 0.07 * Math.sin(3 * angle + 0.8) + 0.050 * Math.cos(7 * angle - 0.7) +
+    0.036 * Math.sin(13 * angle + 0.11 * index) + 0.024 * Math.cos(angle * 21 - index * 0.47) - 0.068 * cleft;
   return [
     shift + size * roughness * Math.sin(angle),
-    height + wiggle * (0.52 * Math.sin(3 * angle - 0.12 * index) + 0.35 * Math.sin(8 * angle + 0.7) +
-      0.14 * Math.cos(angle * 15 - index * 0.27)),
-    size * 0.67 * roughness * Math.cos(angle) + (26 - height) * 0.11,
+    height + wiggle * (0.74 * Math.sin(3 * angle - 0.12 * index) + 0.35 * Math.sin(8 * angle + 0.7) +
+      0.18 * Math.cos(angle * 15 - index * 0.27)),
+    size * 0.67 * roughness * Math.cos(angle) + (meadowRim - height) * 0.072,
   ];
 }
 
-function plateauHeight(x: number, z: number, edgeY = 26.1) {
+function plateauHeight(x: number, z: number, edgeY = meadowRim) {
   return edgeY + (2.84 + 0.92 * Math.sin(x * 0.14 - z * 0.16) +
     0.47 * Math.cos(x * 0.28 + z * 0.22)) * Math.max(0, 1 - (Math.hypot(x / 28, z / 18) ** 1.5));
 }
@@ -40,7 +43,7 @@ function turfPoint(u: number, v: number): Point {
   const [edgeX, edgeY, edgeZ] = ring(u * tau, layers.length - 1);
   const x = edgeX * v;
   const z = edgeZ * v;
-  const height = plateauHeight(x, z, 26.1 + (edgeY - 26.1) * v);
+  const height = plateauHeight(x, z, meadowRim + (edgeY - meadowRim) * v);
   return [x, v < 1 ? height : edgeY, z];
 }
 
@@ -135,13 +138,26 @@ function buildIsland() {
     const [x, y, z] = ring(a, index);
     const reach = 1.3 + random() * 2.5;
     model.stone([x - 0.42 * Math.sin(a), y - 0.91, z - 0.42 * Math.cos(a)],
-      [reach, Math.min(y, 1.45 + random() * 4.8), reach * (0.48 + random() * 0.29)],
+      [reach, 1.7 + random() * 5.1, reach * (0.48 + random() * 0.29)],
       palette(crags, random), i * 7, 1, [0.28 * Math.sin(a), a * 0.6, (random() - 0.5) * 0.67]);
   }
-  for (let i = 0; i < 10; i++) {
-    const angle = 0.89 + i * 0.21;
+  for (let i = 0; i < 12; i++) {
+    const angle = 0.22 + i * 2.39996;
+    const [x, y, z] = ring(angle, 4 + i % 12);
+    const length = 4.1 + random() * 7.9;
+    const width = 0.89 + random() * 1.2;
+    const stone = new Color(palette(crags, random));
+    model.add(surface(8, 6, (u, v) => {
+      const theta = tau * u;
+      const taper = width * ((1 - v) ** 0.81 + 0.02) * (1 + 0.2 * Math.cos(theta * 3 + v + i));
+      return [x - Math.sin(angle) * (0.72 + 1.96 * v) + Math.sin(theta) * taper,
+        y + 1.1 - length * v, z - Math.cos(angle) * 0.7 + Math.cos(theta) * taper * 0.72 + 0.62 * v * v];
+    }, (u, v) => stone.clone().multiplyScalar(0.80 + 0.32 * (1 - v) + 0.16 * Math.cos(u * tau * 3)), true), stone);
+  }
+  for (let i = 0; i < 13; i++) {
+    const angle = i * 2.39996;
     const [x, y, z] = ring(angle, 18 + i % 2);
-    const reach = 3.0 + random() * 7.1;
+    const reach = 5.0 + random() * 9.1;
     const sway = (random() - 0.5) * 2.4;
     const diameter = 0.12 + random() * 0.14;
     const path: Point[] = [[x - 0.67 * Math.sin(angle), y + 1.1, z - 0.68 * Math.cos(angle)],
@@ -150,6 +166,14 @@ function buildIsland() {
     model.tube(path, diameter, i % 3 ? "#756345" : "#877251", 13, 5);
     model.tube([path[1], [x - sway * 0.41, y - reach * 0.43, z + 0.34],
       [x - sway * 0.75, y - reach * 0.68, z + 0.16]], diameter * 0.45, "#867252", 8, 4);
+    for (let leaf = 1; leaf <= 6; leaf++) {
+      if (i % 3 === 0) break;
+      const v = leaf / 8;
+      const side = leaf % 2 ? 1 : -1;
+      const at: Point = [x + v * sway + side * 0.22, y - 1.04 - v * reach, z + 0.31];
+      model.stone(at, [0.32, 0.44, 0.15], leaf % 2 ? "#708548" : "#4d734e", i * 11 + leaf,
+        0, [0.10, angle, -side * 0.7]);
+    }
   }
   for (let i = 0; i < 14; i++) {
     const a = i * 0.41 - 0.83;
@@ -162,10 +186,8 @@ function buildIsland() {
   ruin(model, -4.75, 5.74, 1.02, 0.18, 23, true);
   ruin(model, -13.77, 1.38, 0.95, -0.74, 24, true);
   const grove: [number, number, number, number][] = [
-    [-20.7, -2.0, 6.6, 1.49], [-16.8, -6.6, 7.7, 1.38], [-22.4, -6.0, 5.2, 1.19],
-    [-17.1, 5.3, 5.3, 1.32], [-8.2, -7.8, 5.5, 1.43], [4.0, -8.7, 7.1, 1.62],
-    [9.4, -5.1, 8.3, 1.61], [15.8, -3.76, 6.1, 1.45], [12.0, 0.0, 5.9, 1.42],
-    [7.6, -1.2, 6.3, 1.25], [18.9, -1.4, 5.5, 1.33], [17.0, -7.4, 5.2, 1.12],
+    [-20.7, -2.0, 6.6, 1.49], [-17.7, -6.6, 6.7, 1.30], [-17.1, 5.3, 5.3, 1.32],
+    [-7.7, -9.8, 5.5, 1.40], [18.9, -1.4, 5.5, 1.33], [19.6, -7.4, 5.2, 1.12],
   ];
   grove.forEach(([x, z, height, size], i) => tree(model, x, z, height, size, 71 + i * 52));
   for (let i = 0; i < 28; i++) {
@@ -179,6 +201,28 @@ function buildIsland() {
   return model.finish();
 }
 
+function buildCompanionRock() {
+  const model = new ModelBuilder();
+  const contours = [
+    [0.19, -6.6, -0.9, "#74687b"], [2.45, -3.9, -0.5, "#85717d"],
+    [3.29, -1.9, -0.25, "#9a8087"], [3.20, -1.3, -0.15, "#796b7b"],
+    [4.12, 0.4, 0, "#af908a"], [3.78, 1.4, 0.05, "#879466"], [0.05, 1.68, 0.15, "#7a945d"],
+  ] as const;
+  const colors = contours.map((item) => new Color(item[3]));
+  const shard = surface(21, contours.length - 1, (u, v) => {
+    const [size, y, shift] = contours[Math.round(v * (contours.length - 1))];
+    const angle = tau * u;
+    const r = size * (1 + 0.18 * Math.sin(3 * angle + v) + 0.10 * Math.cos(7 * angle - v));
+    return [shift + r * Math.sin(angle), y + 0.23 * Math.sin(4 * angle + v), 0.73 * r * Math.cos(angle)];
+  }, (u, v) => colors[Math.round(v * (contours.length - 1))].clone()
+    .multiplyScalar(0.91 + 0.17 * Math.sin(u * tau * 8)), false);
+  const facets = shard.toNonIndexed();
+  facets.computeVertexNormals();
+  model.add(facets, "#9a8187");
+  shard.dispose();
+  return model.finish();
+}
+
 const fallsAngle = 0.54;
 const fallLip = ring(fallsAngle, layers.length - 1);
 
@@ -188,35 +232,44 @@ function fallPath(offset: number, depth: number, width: number, drop: number): W
     const tip = Math.min(1, v / slide);
     const fall = Math.max(0, (v - slide) / (1 - slide));
     const drift = Math.sin(fall * 19 - time * 1.65 + offset * 2) * 0.18 * fall;
-    const side = (u - 0.5) * width * (1 + 0.17 * Math.sin(fall * 12) - fall * 0.23);
+    const fray = Math.max(0, (fall - 0.72) / 0.28);
+    const side = (u - 0.5) * width * (1 + 0.17 * Math.sin(fall * 12) - fall * 0.23 - fray * 0.22);
     return [
       fallLip[0] + offset + side + 1.65 * fall ** 0.67 + drift - (1 - tip) * 1.31,
-      fallLip[1] + 0.28 + (1 - tip) * 0.40 - fall * drop + 0.14 * Math.sin(time * 3 + fall * 27 + u * 4),
+      fallLip[1] + 0.28 + (1 - tip) * 0.40 - fall * drop + (0.14 + fray * 0.92) * Math.sin(time * 3 + fall * 27 + u * 18),
       fallLip[2] + depth - (1 - tip) * 3.09 + Math.sqrt(fall) * (3.8 + 0.28 * Math.cos(u * 6 + fall * 7)) +
         0.18 * Math.sin(Math.PI * u),
     ];
   };
 }
 
-const wideSheet = fallPath(-0.14, 0.02, 3.75, 23.9);
-const mainSheet = fallPath(0.25, 0.30, 2.80, 24.8);
-const silverThread = fallPath(-1.37, 0.36, 0.52, 20.7);
+const wideSheet = fallPath(-0.14, 0.02, 3.75, 46.7);
+const mainSheet = fallPath(0.25, 0.30, 2.80, 48.4);
+const silverThread = fallPath(-1.37, 0.36, 0.52, 42.8);
 
 export const FloatingIsland: React.FC<PropOptions> = ({ time = 0 }) => {
   const island = useModel(buildIsland);
+  const companion = useModel(buildCompanionRock);
   return <group name="FloatingIsland" position-y={0.52 * Math.sin(time * 0.54)}
     rotation-z={0.009 * Math.sin(time * 0.37)}>
     <ModelMeshes model={island} />
-    <FlowSheet path={wideSheet} time={time} opacity={0.88} speed={3.8} colors={["#5f9f9b", "#e8ebcd"]} />
-    <FlowSheet path={mainSheet} time={time} opacity={0.75} speed={4.9} colors={["#aed5ca", "#f3f6de"]} />
+    <group position={[8.6, plateauHeight(8.6, -3.1) - 0.13, -3.1]} scale={0.39} rotation-y={0.30}>
+      <IslandCamphor time={time} />
+    </group>
+    <group position={[15.2 + 0.6 * Math.sin(time * 0.39), -25.5 + 0.66 * Math.sin(time * 0.64), 6.2]}
+      rotation={[0.07, -0.18 + time * 0.017, -0.18]}>
+      <ModelMeshes model={companion} />
+    </group>
+    <FlowSheet path={wideSheet} time={time} opacity={0.88} speed={3.8} rows={55} colors={["#5f9f9b", "#e8ebcd"]} />
+    <FlowSheet path={mainSheet} time={time} opacity={0.75} speed={4.9} rows={55} colors={["#aed5ca", "#f3f6de"]} />
     <FlowSheet path={silverThread} time={time} opacity={0.79} speed={4.2} rows={26} columns={5} />
     <Puffs color="#e6efe0" puffs={Array.from({ length: 13 }, (_, i) => {
       const age = cycle(time / 4.1 + i / 13);
       const spread = age * (i % 2 ? 1 : -1);
-      const size = 2.2 + 6.1 * age;
+      const size = 2.55 + 8.3 * age;
       return {
         at: [fallLip[0] + 1.46 + spread * 5.4 + 0.84 * Math.sin(i * 1.87),
-          2.62 + 5.8 * age + 0.9 * Math.sin(i * 2.4), fallLip[2] + 3.54 + age * 1.42],
+          -21.6 + 9.2 * age + 1.3 * Math.sin(i * 2.4), fallLip[2] + 3.54 + age * 1.42],
         size: [size, size * 0.53],
         opacity: 0.51 * Math.sin(age * Math.PI) * (1 - 0.51 * age),
         roll: 0.31 * Math.sin(i * 1.2),

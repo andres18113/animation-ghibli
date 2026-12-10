@@ -1,14 +1,16 @@
 import React, { useEffect, useLayoutEffect, useMemo } from "react";
-import { BufferAttribute, Color, DoubleSide, DynamicDrawUsage } from "three";
+import { BufferAttribute, Color, DoubleSide, DynamicDrawUsage, Matrix4 } from "three";
 import { rng } from "../../video/lib/motion";
 import { darkWood, roof, shutterWindow, steps, walls } from "./house";
 import { archOutline, ivy, ModelBuilder, ModelMeshes, palette, solid, surface, tau, useModel, wedge, type Point, type PropOptions } from "./model";
 
-const domeFloor = 15.27;
-const domeRadius = 4.16;
-const domeRise = 5.25;
+const domeFloor = 18.85;
+const domeRadius = 4.45;
+const domeRise = 5.65;
 const slit = 0.245;
-const bodyRadius = (y: number) => 4.32 - y * 0.065 + 0.16 * Math.exp(-y * 0.42);
+const taper = 0.095;
+const bodyRadius = (y: number) => 4.57 - y * taper + 0.17 * Math.exp(-y * 0.42);
+const balconyFloor = domeFloor - 1.37;
 const towerCenter = (y: number) => 0.28 * (y / domeFloor) ** 1.4;
 
 function cylinderBand(model: ModelBuilder, y: number, radius: number, height: number, color: string) {
@@ -19,13 +21,15 @@ function archedBay(model: ModelBuilder, angle: number, y: number, radius: number
   const front = bodyRadius(y) + 0.2;
   const detailed = angle === 0;
   const archBlocks = detailed ? 10 : 6;
-  const position = (x: number, h: number, z: number): Point => [
-    towerCenter(y) + x * Math.cos(angle) + (front + z) * Math.sin(angle), y + h,
-    (front + z) * Math.cos(angle) - x * Math.sin(angle),
-  ];
+  const position = (x: number, h: number, z: number): Point => {
+    const r = front + z - taper * h;
+    return [towerCenter(y + h) + x * Math.cos(angle) + r * Math.sin(angle), y + h,
+      r * Math.cos(angle) - x * Math.sin(angle)];
+  };
+  const shear = new Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, -taper, 1, 0, 0, 0, 0, 1);
   const facing: Point = [0, angle, 0];
-  model.add(solid(archOutline(radius + 0.11, spring), 0.11, detailed ? 0.02 : 0), "#56495a", position(0, 0, 0), [1, 1, 1], facing);
-  model.add(solid(archOutline(radius, spring, 0.065), 0.053), door ? "#587568" : "#b47b48",
+  model.add(solid(archOutline(radius + 0.11, spring), 0.11, detailed ? 0.02 : 0).applyMatrix4(shear), "#56495a", position(0, 0, 0), [1, 1, 1], facing);
+  model.add(solid(archOutline(radius, spring, 0.065), 0.053).applyMatrix4(shear), door ? "#587568" : "#b47b48",
     position(0, 0, 0.085), [1, 1, 1], facing, door ? "matte" : "glass");
   model.box(position(0, spring * 0.54, 0.131), [0.083, spring * 1.11 + radius, 0.077], "#685242", facing);
   model.box(position(0, spring * 0.74, 0.131), [radius * 1.99, 0.083, 0.077], "#685242", facing);
@@ -33,10 +37,15 @@ function archedBay(model: ModelBuilder, angle: number, y: number, radius: number
   for (let i = 0; i < archBlocks; i++) {
     const depth = i === Math.floor(archBlocks / 2) ? 0.26 : 0.20;
     model.add(solid(wedge(radius + 0.031, radius + depth, i * Math.PI / archBlocks + 0.017,
-      (i + 1) * Math.PI / archBlocks - 0.017), 0.18, detailed ? 0.024 : 0), i % 3 ? "#bca08a" : "#ccae8d",
+      (i + 1) * Math.PI / archBlocks - 0.017), 0.18, detailed ? 0.024 : 0).applyMatrix4(shear), i % 3 ? "#bca08a" : "#ccae8d",
     position(0, spring, 0.095), [1, 1, 1], facing);
   }
   for (const side of [-1, 1]) {
+    if (!detailed) {
+      const x = side * (radius + 0.11);
+      model.timber(position(x, 0.06, 0.06), position(x, spring, 0.06), 0.15, 0.17, "#bb9d85", 0);
+      continue;
+    }
     for (let i = 0; i < 3; i++) {
       model.stone(position(side * (radius + 0.12), spring * (i + 0.52) / 3, 0.06),
         [0.17, spring * 0.23, 0.17], i % 2 ? "#c6a68b" : "#b69a86", i + y, 0, facing);
@@ -48,25 +57,25 @@ function buildTower() {
   const model = new ModelBuilder();
   const random = rng(3201);
   const masonry = ["#ab928c", "#b39b93", "#ab9793", "#c1a795", "#a48f8d", "#9b8487", "#baa38e", "#9c937f"];
-  const courses = 14;
-  model.add(surface(38, 14, (u, v) => {
+  const courses = 16;
+  model.add(surface(38, 16, (u, v) => {
     const y = v * domeFloor;
     const angle = tau * u;
     const radius = bodyRadius(y) + 0.065 * Math.sin(5 * angle + y * 0.43);
     return [towerCenter(y) + radius * Math.sin(angle), y, radius * Math.cos(angle)];
   }), "#897782");
   for (let row = 0; row < courses; row++) {
-    const count = 23 - Math.floor(row / 6);
+    const count = 22 - Math.floor(row / 5);
     for (let i = 0; i < count; i++) {
       const angle = tau * (i + (row % 2 ? 0.53 : 0) + (random() - 0.5) * 0.21) / count;
       const y = (row + 0.52 + (random() - 0.5) * 0.20) * domeFloor / courses;
       const radius = bodyRadius(y) + 0.058 * Math.sin(5 * angle + y * 0.43);
       model.stone([towerCenter(y) + radius * Math.sin(angle), y, radius * Math.cos(angle)],
-        [radius * Math.PI / count * (1.07 + random() * 0.21), 0.64 + random() * 0.15, 0.16 + random() * 0.07],
+        [radius * Math.PI / count * (1.07 + random() * 0.21), 0.70 + random() * 0.17, 0.16 + random() * 0.07],
         palette(masonry, random), i + row * 12, 0, [0, angle, (random() - 0.5) * 0.27]);
     }
   }
-  for (const y of [0.2, 3.88, 8.32, 13.1, 14.9]) {
+  for (const y of [0.2, 4.23, 8.76, 12.75, 16.53, 18.19]) {
     const radius = bodyRadius(y);
     cylinderBand(model, y, radius + 0.235, 0.19, "#c2a18b");
     cylinderBand(model, y + 0.13, radius + 0.15, 0.085, "#a78878");
@@ -74,37 +83,49 @@ function buildTower() {
   archedBay(model, 0, 0.61, 0.69, 1.51, true);
   archedBay(model, 0, 5.1, 0.49, 1.43);
   archedBay(model, 0, 9.22, 0.65, 2.01);
+  archedBay(model, -0.24, 13.40, 0.51, 1.70);
   for (const angle of [-1.44, 1.51, Math.PI]) {
     archedBay(model, angle, 5.13, 0.48, 1.50);
     archedBay(model, angle + 0.09, 9.15, 0.56, 1.78);
   }
+  archedBay(model, 1.43, 13.63, 0.45, 1.37);
+  archedBay(model, -1.41, 13.61, 0.43, 1.35);
   steps(model, [0, 0, 5.62], 1.74, 3, 0.19, 0.37);
   ivy(model, [-2.04, 0.25, 4.06], 5.42, 1.52, 53, 12, (x, y) =>
     Math.sqrt(Math.max(0, bodyRadius(y) ** 2 - (x - towerCenter(y)) ** 2)) + 0.16);
 
-  const balconyRadius = 4.37;
-  cylinderBand(model, 13.51, balconyRadius - 0.26, 0.36, "#897886");
-  cylinderBand(model, 13.76, balconyRadius + 0.05, 0.21, "#bc9c89");
-  cylinderBand(model, 13.90, balconyRadius, 0.14, "#ceaf92");
-  for (let i = 0; i < 30; i++) {
-    const angle = tau * i / 30;
-    const x = Math.sin(angle) * (balconyRadius - 0.08) + towerCenter(13.7);
+  const balconyRadius = 4.62;
+  const domeSupport = surface(32, 4, (u, v) => {
+    const y = balconyFloor + 0.65 + 0.65 * v;
+    const r = bodyRadius(y) + 0.36 + 1.17 * v ** 1.6;
+    return [towerCenter(y) + r * Math.sin(tau * u), y, r * Math.cos(tau * u)];
+  }, (u, v) => new Color("#ac9089").lerp(new Color("#c8a681"), 0.36 * v + 0.15 * Math.cos(u * tau * 13)));
+  model.add(domeSupport, "#ac9089");
+  cylinderBand(model, balconyFloor - 0.37, balconyRadius - 0.25, 0.36, "#897886");
+  cylinderBand(model, balconyFloor - 0.12, balconyRadius + 0.05, 0.21, "#bc9c89");
+  cylinderBand(model, balconyFloor + 0.02, balconyRadius, 0.14, "#ceaf92");
+  for (let i = 0; i < 27; i++) {
+    const angle = tau * i / 27;
+    const center = towerCenter(balconyFloor);
+    const x = Math.sin(angle) * (balconyRadius - 0.08) + center;
     const z = Math.cos(angle) * (balconyRadius - 0.08);
-    model.round([x, 14.37, z], [0.059, 0.92, 0.059], "#526963", 5);
-    model.round([x, 14.71, z], [0.094, 0.19, 0.094], "#6f7e69", 5);
+    model.round([x, balconyFloor + 0.49, z], [0.059, 0.92, 0.059], "#526963", 5);
+    model.round([x, balconyFloor + 0.83, z], [0.094, 0.19, 0.094], "#6f7e69", 5);
     if (i % 3 === 0) {
-      model.timber([x * 0.82, 13.19, z * 0.80], [x * 0.97, 13.59, z * 0.97], 0.22, 0.21, "#99817e");
+      const inside = 0.67;
+      model.timber([center + (x - center) * inside, balconyFloor - 0.91, z * inside],
+        [x * 0.97, balconyFloor - 0.29, z * 0.97], 0.25, 0.23, "#99817e");
     }
   }
-  for (const y of [14.03, 14.48, 14.84]) {
+  for (const height of [0.15, 0.60, 0.96]) {
     const circle: Point[] = Array.from({ length: 25 }, (_, i) => [
-      towerCenter(13.7) + (balconyRadius - 0.08) * Math.sin(tau * i / 24), y,
+      towerCenter(balconyFloor) + (balconyRadius - 0.08) * Math.sin(tau * i / 24), balconyFloor + height,
       (balconyRadius - 0.08) * Math.cos(tau * i / 24),
     ]);
-    model.tube(circle, y > 14.8 ? 0.078 : 0.039, "#586d64", 42, 4);
+    model.tube(circle, height > 0.9 ? 0.078 : 0.039, "#586d64", 38, 4);
   }
-  cylinderBand(model, 15.11, domeRadius + 0.10, 0.27, "#a28662");
-  cylinderBand(model, 15.28, domeRadius + 0.063, 0.14, "#587870");
+  cylinderBand(model, domeFloor - 0.16, domeRadius + 0.10, 0.27, "#a28662");
+  cylinderBand(model, domeFloor + 0.01, domeRadius + 0.063, 0.14, "#587870");
 
   const annex: Point = [4.65, 0, -1.53];
   model.box([annex[0], 0.31, annex[2]], [4.25, 0.62, 3.73], "#a8907d");
@@ -228,12 +249,12 @@ export const Observatory: React.FC<PropOptions> = ({ time = 0, windowGlow = 0 })
   return <group name="Observatory">
     <ModelMeshes model={tower} windowGlow={windowGlow} />
     <ModelMeshes model={dome} />
-    <group position={[towerCenter(domeFloor), 16.62, 0.16]} rotation-y={0.16 * Math.sin(time * 0.28)}>
+    <group position={[towerCenter(domeFloor), domeFloor + 1.35, 0.16]} rotation-y={0.16 * Math.sin(time * 0.28)}>
       <group rotation-x={-0.305 + 0.035 * Math.sin(time * 0.34)}>
         <ModelMeshes model={telescope} />
       </group>
     </group>
-    <Pennant at={[3.33, 15.13, 3.00]} time={time} />
-    <Pennant at={[-2.66, 15.15, 3.00]} time={time + 0.86} reverse />
+    <Pennant at={[3.50, balconyFloor + 1.25, 3.2]} time={time} />
+    <Pennant at={[-2.84, balconyFloor + 1.27, 3.26]} time={time + 0.86} reverse />
   </group>;
 };
