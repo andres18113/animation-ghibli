@@ -8,7 +8,7 @@
     "studio": "remotion studio",
     "traces": "tsx scripts/generate-traces.ts",
     "benchmark": "tsx scripts/benchmark.ts",
-    "narration": "node scripts/generate-narration.mjs",
+    "narration": "node --env-file=.env scripts/generate-narration.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "render": "remotion render GhibliExplorer out/ghibli-explorer.mp4",

@@ -1,0 +1,107 @@
+1
+00:00:00,600 --> 00:00:02,287
+Meet Ghibli Explorer:
+
+2
+00:00:02,307 --> 00:00:04,527
+our proposed web app for exploring Studio
+
+3
+00:00:04,547 --> 00:00:06,650
+Ghibli films through algorithms.
+
+4
+00:00:06,950 --> 00:00:08,880
+First, one REST request:
+
+5
+00:00:08,900 --> 00:00:12,073
+GET slash films, on the Studio Ghibli API.
+
+6
+00:00:12,093 --> 00:00:13,524
+It answers in JSON:
+
+7
+00:00:13,544 --> 00:00:15,707
+twenty-two films, with every number sent
+
+8
+00:00:15,727 --> 00:00:16,750
+as text.
+
+9
+00:00:17,050 --> 00:00:18,679
+Each record is validated,
+
+10
+00:00:18,699 --> 00:00:20,734
+normalized, and converted into a typed
+
+11
+00:00:20,754 --> 00:00:23,750
+Film object, ready to sort and search.
+
+12
+00:00:24,050 --> 00:00:26,027
+Films can be sorted by title,
+
+13
+00:00:26,047 --> 00:00:28,407
+year, duration, or rating.
+
+14
+00:00:28,427 --> 00:00:30,450
+Here, four algorithms sort them by
+
+15
+00:00:30,470 --> 00:00:33,492
+duration. Bubble and Insertion Sort grow
+
+16
+00:00:33,512 --> 00:00:36,418
+quadratically; Merge and Quick Sort divide
+
+17
+00:00:36,438 --> 00:00:39,550
+and conquer, in n log n on average.
+
+18
+00:00:39,850 --> 00:00:41,920
+Linear Search scans every title for
+
+19
+00:00:41,940 --> 00:00:44,695
+partial matches. For exact titles,
+
+20
+00:00:44,715 --> 00:00:46,970
+Binary Search halves a sorted index,
+
+21
+00:00:46,990 --> 00:00:48,932
+and finds Spirited Away in just a few
+
+22
+00:00:48,952 --> 00:00:49,850
+steps.
+
+23
+00:00:50,150 --> 00:00:52,580
+Finally, the interface and its Sorting Lab
+
+24
+00:00:52,600 --> 00:00:53,892
+compare complexity,
+
+25
+00:00:53,912 --> 00:00:56,144
+real timings, and operations.
+
+26
+00:00:56,164 --> 00:00:58,559
+Ghibli Explorer: where algorithms meet
+
+27
+00:00:58,579 --> 00:00:59,806
+wonder.

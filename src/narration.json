@@ -1,0 +1,52 @@
+{
+  "voice": {
+    "id": "JBFqnCBsd6RMkjVDRZzb",
+    "name": "George",
+    "model": "eleven_multilingual_v2"
+  },
+  "fps": 60,
+  "scenes": [
+    {
+      "id": "journey",
+      "startSec": 0,
+      "endSec": 6.7,
+      "offsetSec": 0.6,
+      "text": "Meet Ghibli Explorer: our proposed web app for exploring Studio Ghibli films through algorithms."
+    },
+    {
+      "id": "fetch",
+      "startSec": 6.7,
+      "endSec": 16.8,
+      "offsetSec": 0.25,
+      "text": "First, one REST request: GET slash films, on the Studio Ghibli API. It answers in JSON: twenty-two films, with every number sent as text."
+    },
+    {
+      "id": "transform",
+      "startSec": 16.8,
+      "endSec": 23.8,
+      "offsetSec": 0.25,
+      "text": "Each record is validated, normalized, and converted into a typed Film object, ready to sort and search."
+    },
+    {
+      "id": "sorting",
+      "startSec": 23.8,
+      "endSec": 39.6,
+      "offsetSec": 0.25,
+      "text": "Films can be sorted by title, year, duration, or rating. Here, four algorithms sort them by duration. Bubble and Insertion Sort grow quadratically; Merge and Quick Sort divide and conquer, in n log n on average."
+    },
+    {
+      "id": "search",
+      "startSec": 39.6,
+      "endSec": 49.9,
+      "offsetSec": 0.25,
+      "text": "Linear Search scans every title for partial matches. For exact titles, Binary Search halves a sorted index, and finds Spirited Away in just a few steps."
+    },
+    {
+      "id": "finale",
+      "startSec": 49.9,
+      "endSec": 60,
+      "offsetSec": 0.25,
+      "text": "Finally, the interface and its Sorting Lab compare complexity, real timings, and operations. Ghibli Explorer: where algorithms meet wonder."
+    }
+  ]
+}
