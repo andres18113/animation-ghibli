@@ -13,7 +13,7 @@ const m = JSON.parse(pass1.stderr.slice(pass1.stderr.lastIndexOf("{"), pass1.std
 console.log(`measured: ${m.input_i} LUFS, ${m.input_tp} dBTP, LRA ${m.input_lra}`);
 
 const filter = `${base}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true:print_format=summary,aresample=48000`;
-const pass2 = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-y", "-i", input, "-c:v", "copy", "-af", filter, "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-movflags", "+faststart", output], { encoding: "utf8" });
+const pass2 = spawnSync("ffmpeg", ["-hide_banner", "-nostats", "-y", "-i", input, "-c:v", "copy", "-af", filter, "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-t", "60", "-movflags", "+faststart", output], { encoding: "utf8" });
 if (pass2.status !== 0) throw new Error(pass2.stderr);
 const out = pass2.stderr.match(/Output Integrated:\s*(-?[\d.]+) LUFS[\s\S]*?Output True Peak:\s*([+-]?[\d.]+)/);
 console.log(out ? `mastered: ${out[1]} LUFS, ${out[2]} dBTP -> ${output}` : `mastered -> ${output}`);

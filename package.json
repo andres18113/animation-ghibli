@@ -11,7 +11,7 @@
     "narration": "node --env-file=.env scripts/generate-narration.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "render": "remotion render GhibliExplorer out/ghibli-explorer.raw.mp4 && node scripts/master-audio.mjs out/ghibli-explorer.raw.mp4 out/ghibli-explorer.mp4",
+    "render": "node scripts/render.mjs",
     "build": "npm run traces && npm run test && npm run typecheck && npm run render && npm run verify",
     "score": "node --env-file=.env scripts/generate-score.mjs",
     "sfx": "node --env-file=.env scripts/generate-sfx.mjs",

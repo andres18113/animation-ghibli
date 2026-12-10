@@ -62,15 +62,15 @@ const kuwaharaShader = /* glsl */ `
   varying vec2 texcoord;
   uniform sampler2D source, glow;
   uniform vec2 stepUV;
-  float luminance(vec3 c) { return dot(c,vec3(.2126,.7152,.0722)); }
+  float paintLuma(vec3 c) { return dot(c,vec3(.2126,.7152,.0722)); }
   vec3 pixel(vec2 offset) {
     return texture2D(source,texcoord + offset * stepUV).rgb
       + .21 * texture2D(glow,texcoord + offset * stepUV).rgb;
   }
   vec4 quadrant(vec3 a, vec3 b, vec3 c, vec3 center) {
     vec3 mean = (a + b + c + center) * .25;
-    vec4 lum = vec4(luminance(a),luminance(b),luminance(c),luminance(center));
-    float v = max(0.,dot(lum,lum) * .25 - pow(luminance(mean),2.));
+    vec4 lum = vec4(paintLuma(a),paintLuma(b),paintLuma(c),paintLuma(center));
+    float v = max(0.,dot(lum,lum) * .25 - pow(paintLuma(mean),2.));
     return vec4(mean,v);
   }
   void main() {
