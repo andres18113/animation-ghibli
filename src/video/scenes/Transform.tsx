@@ -77,10 +77,12 @@ export const Transform: React.FC = () => {
               >
                 {s.icon}
               </div>
-              <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 34, color: palette.paper, marginTop: 8, textShadow: "0 2px 10px rgba(0,0,0,0.4)" }}>
-                {i + 1}. {s.label}
+              <div style={{ display: "inline-block", marginTop: 10, padding: "6px 18px 8px", borderRadius: 16, background: "rgba(36,40,64,0.66)", boxShadow: "0 8px 20px rgba(0,0,0,0.2)" }}>
+                <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 32, color: palette.paper }}>
+                  {i + 1}. {s.label}
+                </div>
+                <div style={{ fontFamily: fonts.body, fontWeight: 700, fontSize: 18, color: palette.paper, opacity: 0.55 + 0.4 * lit, whiteSpace: "nowrap" }}>{s.hint}</div>
               </div>
-              <div style={{ fontFamily: fonts.body, fontWeight: 700, fontSize: 19, color: palette.paper, opacity: 0.9 * lit, textShadow: "0 2px 8px rgba(0,0,0,0.5)" }}>{s.hint}</div>
             </div>
           );
         })}

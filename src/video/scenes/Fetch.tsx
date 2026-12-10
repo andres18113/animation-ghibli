@@ -126,9 +126,9 @@ export const Fetch: React.FC = () => {
       <div
         style={{
           position: "absolute",
-          left: 1390,
+          left: 90,
           top: 170,
-          width: 330,
+          width: 400,
           opacity: stringsCallout,
           transform: `scale(${0.8 + stringsCallout * 0.2}) rotate(-2deg)`,
           fontFamily: fonts.display,
@@ -141,7 +141,7 @@ export const Fetch: React.FC = () => {
           boxShadow: "0 14px 30px rgba(0,0,0,0.25)",
         }}
       >
-        <svg width={120} height={60} style={{ position: "absolute", left: -112, top: 60 }}>
+        <svg width={120} height={60} style={{ position: "absolute", right: -100, top: 40, transform: "scaleX(-1)" }}>
           <path d="M 110 30 C 70 10 40 50 6 34" stroke={palette.ink} strokeWidth={3} fill="none" strokeLinecap="round" />
           <path d="M 18 24 L 6 34 L 20 42" stroke={palette.ink} strokeWidth={3} fill="none" strokeLinecap="round" />
         </svg>

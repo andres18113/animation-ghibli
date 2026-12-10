@@ -161,8 +161,8 @@ const Lane: React.FC<{ trace: SortTrace; y: number; frame: number; focus: number
   const doneP = progress(frame, doneAt, 24, ease.back);
   const enter = progress(frame, SHELF_OUT - 10 + ["bubble", "insertion", "merge", "quick"].indexOf(trace.algorithm) * 8, 30);
   return (
-    <div style={{ position: "absolute", left: 70, top: y, width: 1780, height: 158, opacity: enter * (0.55 + 0.45 * focus), transform: `translateY(${(1 - enter) * 40}px)` }}>
-      <div style={{ position: "absolute", inset: 0, borderRadius: 20, background: "rgba(247,240,225,0.9)", boxShadow: focus > 0.9 ? `0 0 0 3px ${color}, 0 14px 30px rgba(0,0,0,0.2)` : "0 10px 24px rgba(0,0,0,0.15)" }} />
+    <div style={{ position: "absolute", left: 70, top: y, width: 1780, height: 158, opacity: enter, filter: `saturate(${0.3 + 0.7 * focus}) brightness(${0.9 + 0.1 * focus})`, transform: `translateY(${(1 - enter) * 40}px)` }}>
+      <div style={{ position: "absolute", inset: 0, borderRadius: 20, background: "rgba(247,240,225,0.96)", boxShadow: focus > 0.9 ? `0 0 0 3px ${color}, 0 14px 30px rgba(0,0,0,0.2)` : "0 10px 24px rgba(0,0,0,0.15)" }} />
       <div style={{ position: "absolute", left: 28, top: 22, width: 330 }}>
         <div style={{ fontFamily: fonts.display, fontWeight: 700, fontSize: 36, color: palette.ink }}>{meta.title}</div>
         <div style={{ fontFamily: fonts.mono, fontSize: 26, color, fontWeight: 600, marginTop: 2 }}>{meta.big}</div>
