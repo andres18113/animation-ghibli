@@ -176,12 +176,15 @@ export const Fetch: React.FC = () => {
           fontSize: 34,
           fontStyle: "italic",
           color: palette.paper,
-          textShadow: "0 2px 12px rgba(0,0,0,0.45)",
+          padding: "16px 22px",
+          borderRadius: 18,
+          background: "rgba(36,40,64,0.72)",
+          boxShadow: "0 14px 30px rgba(0,0,0,0.25)",
         }}
       >
-        <svg width={120} height={60} style={{ position: "absolute", left: -110, top: 10 }}>
-          <path d="M 110 30 C 70 10 40 50 6 34" stroke={palette.paper} strokeWidth={3} fill="none" strokeLinecap="round" />
-          <path d="M 18 24 L 6 34 L 20 42" stroke={palette.paper} strokeWidth={3} fill="none" strokeLinecap="round" />
+        <svg width={120} height={60} style={{ position: "absolute", left: -112, top: 60 }}>
+          <path d="M 110 30 C 70 10 40 50 6 34" stroke={palette.ink} strokeWidth={3} fill="none" strokeLinecap="round" />
+          <path d="M 18 24 L 6 34 L 20 42" stroke={palette.ink} strokeWidth={3} fill="none" strokeLinecap="round" />
         </svg>
         Numbers arrive as <span style={{ color: "#FFC2A8", fontStyle: "normal", fontFamily: fonts.mono, fontSize: 30 }}>"strings"</span>
         <div style={{ fontFamily: fonts.body, fontStyle: "normal", fontSize: 22, marginTop: 8, opacity: 0.9 }}>release_date · running_time · rt_score</div>
