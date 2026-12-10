@@ -1,0 +1,6 @@
+# Local secrets written by `elevenlabs onboard`
+/.env
+node_modules/
+out/
+.remotion/
+*.log

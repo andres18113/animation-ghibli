@@ -1,0 +1,37 @@
+{
+  "name": "ghibli-explorer-film",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cinematic 60-second proposal video for the Ghibli Explorer web application (Remotion).",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio",
+    "traces": "tsx scripts/generate-traces.ts",
+    "benchmark": "tsx scripts/benchmark.ts",
+    "narration": "node scripts/generate-narration.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "render": "remotion render GhibliExplorer out/ghibli-explorer.mp4",
+    "build": "npm run traces && npm run benchmark && npm run test && npm run typecheck && npm run render"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@remotion/cli": "^4.0.549",
+    "@remotion/google-fonts": "^4.0.549",
+    "@remotion/media-utils": "^4.0.549",
+    "@remotion/three": "^4.0.549",
+    "gsap": "^3.15.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.549",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/three": "^0.187.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
