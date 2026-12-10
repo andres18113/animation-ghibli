@@ -1,4 +1,5 @@
 import React from "react";
+import { Img, staticFile } from "remotion";
 import { fonts, palette } from "../theme";
 import { hash, rng } from "../lib/motion";
 
@@ -69,6 +70,20 @@ export const SearchIcon: React.FC<{ size?: number; color?: string }> = ({ size =
   </svg>
 );
 
+/**
+ * Film artwork (posters/banners referenced by the Ghibli API, cached in public/artwork).
+ * Used for this non-commercial educational presentation; set to false to use original procedural vignettes instead.
+ */
+export const USE_FILM_ARTWORK = true;
+
+/** Banner still (landscape) or poster (portrait) for a film, falling back to the procedural vignette. */
+export const FilmArt: React.FC<{ id: string; width: number; height: number; kind?: "banner" | "poster"; position?: string }> = ({ id, width, height, kind = "banner", position = "center" }) =>
+  USE_FILM_ARTWORK ? (
+    <Img src={staticFile(`artwork/${kind}s/${id}.jpg`)} style={{ width, height, objectFit: "cover", objectPosition: position, display: "block" }} />
+  ) : (
+    <FilmVignette id={id} width={width} height={height} />
+  );
+
 /** Deterministic, original mini-landscape used as the "poster" of each film card (no copyrighted artwork). */
 export const FilmVignette: React.FC<{ id: string; width: number; height: number }> = ({ id, width, height }) => {
   const r = rng(hash(id));
@@ -132,7 +147,7 @@ export const FilmCard: React.FC<{ film: CardFilm; width?: number; highlight?: st
         ...style,
       }}
     >
-      <FilmVignette id={film.id} width={width} height={h} />
+      <FilmArt id={film.id} width={width} height={h} />
       <div style={{ padding: compact ? "8px 10px 10px" : "10px 14px 14px" }}>
         <div style={{ fontFamily: fonts.display, fontWeight: 600, fontSize: compact ? width * 0.085 : width * 0.08, lineHeight: 1.1, height: compact ? width * 0.19 : width * 0.18, overflow: "hidden" }}>
           {film.title}

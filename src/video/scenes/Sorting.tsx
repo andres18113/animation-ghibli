@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { ease, progress } from "../lib/motion";
 import { algorithmColors, fonts, palette } from "../theme";
-import { Chapter, FilmVignette } from "../components/ui";
+import { Chapter, FilmArt } from "../components/ui";
 import { filmById, films, traces } from "../data";
 import { playTrace } from "../lib/tracePlayer";
 import type { SortKey, SortTrace } from "../../core/types";
@@ -87,8 +87,8 @@ const Shelf: React.FC<{ frame: number }> = ({ frame }) => {
               boxShadow: "0 12px 26px rgba(30,20,10,0.28)",
             }}
           >
-            <FilmVignette id={f.id} width={W} height={90} />
-            <div style={{ writingMode: "vertical-rl", fontFamily: fonts.display, fontWeight: 600, fontSize: 21, color: palette.ink, padding: "12px 0", height: 340, margin: "0 auto", whiteSpace: "nowrap", overflow: "hidden" }}>
+            <FilmArt id={f.id} width={W} height={150} kind="poster" position="center top" />
+            <div style={{ writingMode: "vertical-rl", fontFamily: fonts.display, fontWeight: 600, fontSize: 21, color: palette.ink, padding: "12px 0", height: 290, margin: "0 auto", whiteSpace: "nowrap", overflow: "hidden" }}>
               {f.title}
             </div>
             <div style={{ position: "absolute", bottom: 10, left: 0, right: 0, textAlign: "center", fontFamily: fonts.mono, fontWeight: 600, fontSize: 17, color: palette.string }}>

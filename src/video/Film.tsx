@@ -1,6 +1,7 @@
 import React from "react";
-import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from "remotion";
-import { World, Finish } from "./components/World";
+import { AbsoluteFill, Audio, Sequence, interpolate, staticFile } from "remotion";
+import { World3D } from "../world3d/World3D";
+import { CloudWipe } from "./components/CloudWipe";
 import { Subtitles } from "./components/Subtitles";
 import { Journey } from "./scenes/Journey";
 import { Fetch } from "./scenes/Fetch";
@@ -50,36 +51,33 @@ const sfx: [string, number, number][] = [
   ["reveal", at("finale", 362), 0.32],
 ];
 
-export const GhibliExplorerFilm: React.FC = () => {
-  const frame = useCurrentFrame();
-  const journey = scene("journey");
-  const journeyOpacity = interpolate(frame, [journey.durationInFrames - 26, journey.durationInFrames + 4], [1, 0], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+const wipes = [
+  { cut: scene("fetch").from, tint: "#FFF8EE", shade: "#EADBD2" },
+  { cut: scene("transform").from, tint: "#FBF6EA", shade: "#DCE6E8" },
+  { cut: scene("sorting").from, tint: "#FFF3DE", shade: "#F1D9B8" },
+  { cut: scene("search").from, tint: "#E9D6E2", shade: "#9C8CB4" },
+  { cut: scene("finale").from, tint: "#FFE6CC", shade: "#E7B3A1" },
+];
 
+export const GhibliExplorerFilm: React.FC = () => {
   return (
     <AbsoluteFill style={{ background: "#F3E6CC" }}>
-      {/* The painted world persists beneath every scene after the intro. */}
-      <Sequence from={journey.durationInFrames - 40} name="World">
-        <AbsoluteFill style={{ transform: `translate(0, 0)` }}>
-          <WorldShifted offset={journey.durationInFrames - 40} />
-        </AbsoluteFill>
-      </Sequence>
+      {/* One persistent painted 3D world, driven by absolute film time, beneath every scene. */}
+      <World3D />
 
       {scenes.map((s) => {
         const Comp = sceneComponents[s.id];
-        const extra = s.id === "journey" ? 6 : 0;
         return (
-          <Sequence key={s.id} from={s.from} durationInFrames={s.durationInFrames + extra} name={s.id}>
-            <AbsoluteFill style={{ opacity: s.id === "journey" ? journeyOpacity : 1 }}>
-              <Comp />
-            </AbsoluteFill>
+          <Sequence key={s.id} from={s.from} durationInFrames={s.durationInFrames} name={s.id}>
+            <Comp />
           </Sequence>
         );
       })}
 
-      <Finish />
+      {/* Painted cloud banks hide each camera cut between shots. */}
+      {wipes.map((w) => (
+        <CloudWipe key={w.cut} cutFrame={w.cut} tint={w.tint} shade={w.shade} seed={w.cut} />
+      ))}
       <Subtitles />
 
       {/* Audio */}
@@ -97,12 +95,5 @@ export const GhibliExplorerFilm: React.FC = () => {
     </AbsoluteFill>
   );
 };
-
-/** World is driven by absolute time so the day progresses continuously across scenes. */
-const WorldShifted: React.FC<{ offset: number }> = ({ offset }) => (
-  <Sequence from={-offset} layout="none">
-    <World />
-  </Sequence>
-);
 
 export const FILM_DURATION = DURATION_IN_FRAMES;

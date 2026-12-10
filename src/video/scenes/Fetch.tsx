@@ -4,65 +4,43 @@ import { ease, progress, tween } from "../lib/motion";
 import { fonts, palette } from "../theme";
 import { Chapter, Code, Paper } from "../components/ui";
 import { normalizationReport, traces } from "../data";
+import { FPS, scene } from "../timeline";
+import { planePositionAt, projectToScreen } from "../../world3d/shots";
+import { COTTAGE, OBSERVATORY, terrainHeight } from "../../world3d/landmarks";
 
-const CLIENT = { x: 250, y: 760 };
-const SERVER = { x: 1680, y: 560 };
-
-/** Quadratic bezier point. */
-const arc = (t: number, a: { x: number; y: number }, b: { x: number; y: number }, lift: number) => {
-  const cx = (a.x + b.x) / 2;
-  const cy = Math.min(a.y, b.y) - lift;
-  const x = (1 - t) ** 2 * a.x + 2 * (1 - t) * t * cx + t ** 2 * b.x;
-  const y = (1 - t) ** 2 * a.y + 2 * (1 - t) * t * cy + t ** 2 * b.y;
-  const dx = 2 * (1 - t) * (cx - a.x) + 2 * t * (b.x - cx);
-  const dy = 2 * (1 - t) * (cy - a.y) + 2 * t * (b.y - cy);
-  return { x, y, angle: (Math.atan2(dy, dx) * 180) / Math.PI };
+/** A label pinned to a 3D landmark via the world camera projection, with a hand-drawn leader line. */
+const Pin: React.FC<{ world: [number, number, number]; t: number; text: string; sub?: string; color?: string; opacity: number; dy?: number }> = ({ world, t, text, sub, color = "rgba(36,40,64,0.78)", opacity, dy = -70 }) => {
+  const p = projectToScreen(world, t);
+  if (!p.visible || opacity <= 0) return null;
+  return (
+    <>
+      <svg width={1920} height={1080} style={{ position: "absolute", inset: 0, opacity }}>
+        <path d={`M ${p.x} ${p.y} C ${p.x} ${p.y + dy * 0.4}, ${p.x} ${p.y + dy * 0.6}, ${p.x} ${p.y + dy + 22}`} stroke="rgba(255,250,235,0.9)" strokeWidth={2.5} fill="none" strokeDasharray="5 6" />
+        <circle cx={p.x} cy={p.y} r={6} fill="#FFF6E0" stroke="rgba(36,40,64,0.6)" strokeWidth={2} />
+      </svg>
+      <div style={{ position: "absolute", left: p.x, top: p.y + dy, transform: "translate(-50%, -100%)", opacity, textAlign: "center", whiteSpace: "nowrap", padding: "8px 16px", borderRadius: 14, background: color, color: palette.paper, boxShadow: "0 10px 24px rgba(0,0,0,0.25)" }}>
+        <div style={{ fontFamily: fonts.body, fontWeight: 800, fontSize: 22, letterSpacing: 1 }}>{text}</div>
+        {sub && <div style={{ fontFamily: fonts.mono, fontSize: 18, opacity: 0.9 }}>{sub}</div>}
+      </div>
+    </>
+  );
 };
 
-const Cottage: React.FC<{ glow: number }> = ({ glow }) => (
-  <g transform={`translate(${CLIENT.x} ${CLIENT.y})`}>
-    <ellipse cx={0} cy={92} rx={170} ry={22} fill="rgba(30,40,20,0.25)" />
-    <rect x={-95} y={-10} width={190} height={100} rx={8} fill="#F3E6CC" stroke="#6B4A3A" strokeWidth={4} />
-    <path d="M -120 -5 L 0 -95 L 120 -5 Z" fill="#C65D4A" stroke="#6B4A3A" strokeWidth={4} strokeLinejoin="round" />
-    <rect x={40} y={-90} width={22} height={40} fill="#8C6E5A" />
-    <rect x={-60} y={20} width={50} height={44} rx={6} fill={`rgba(255,210,122,${0.6 + glow * 0.4})`} stroke="#6B4A3A" strokeWidth={3} />
-    <rect x={20} y={28} width={44} height={62} rx={4} fill="#8C6E5A" />
-    <text x={0} y={140} textAnchor="middle" fontFamily={fonts.body} fontWeight={800} fontSize={24} fill={palette.paper} style={{ paintOrder: "stroke" }} stroke="rgba(30,30,40,0.55)" strokeWidth={6}>
-      CLIENT · Ghibli Explorer
-    </text>
-  </g>
-);
-
-const Tower: React.FC<{ glow: number }> = ({ glow }) => (
-  <g transform={`translate(${SERVER.x} ${SERVER.y})`}>
-    <circle cx={0} cy={-120} r={60 + glow * 90} fill="#FFD98A" opacity={glow * 0.35} />
-    <path d="M -60 260 L -38 -80 L 38 -80 L 60 260 Z" fill="#B9A89A" stroke="#5E4A44" strokeWidth={4} />
-    {[0, 1, 2, 3].map((i) => (
-      <rect key={i} x={-12} y={-40 + i * 70} width={24} height={34} rx={12} fill={glow > 0.2 ? "#FFD27A" : "#5E4A44"} />
-    ))}
-    <rect x={-52} y={-100} width={104} height={26} rx={6} fill="#8C6E5A" />
-    <path d="M -46 -100 L 0 -170 L 46 -100 Z" fill="#4C6E8A" stroke="#2E3F55" strokeWidth={4} />
-    <circle cx={0} cy={-132} r={12} fill={glow > 0.2 ? "#FFF1C2" : "#E8D8B8"} />
-    <text x={0} y={310} textAnchor="middle" fontFamily={fonts.body} fontWeight={800} fontSize={24} fill={palette.paper} style={{ paintOrder: "stroke" }} stroke="rgba(30,30,40,0.55)" strokeWidth={6}>
-      SERVER · ghibliapi.vercel.app
-    </text>
-  </g>
-);
-
-const Plane: React.FC<{ x: number; y: number; angle: number; label: string; color: string }> = ({ x, y, angle, label, color }) => (
-  <g transform={`translate(${x} ${y})`}>
-    <g transform={`rotate(${angle})`}>
-      <path d="M 36 0 L -26 -20 L -14 0 L -26 20 Z" fill="#FFFDF6" stroke="#6B4A3A" strokeWidth={2.5} strokeLinejoin="round" />
-      <path d="M 36 0 L -14 0 L -20 10 Z" fill="#E9DCC2" stroke="#6B4A3A" strokeWidth={2} />
-    </g>
-    <g transform="translate(0 -52)">
-      <rect x={-78} y={-22} width={156} height={40} rx={20} fill={color} />
-      <text x={0} y={6} textAnchor="middle" fontFamily={fonts.mono} fontWeight={600} fontSize={20} fill="#fff">
-        {label}
-      </text>
-    </g>
-  </g>
-);
+const WorldLabels: React.FC<{ frame: number; reqT: number; resT: number; unfurl: number }> = ({ frame, reqT, resT, unfurl }) => {
+  const t = (scene("fetch").from + frame) / FPS;
+  const cottage: [number, number, number] = [COTTAGE.x, terrainHeight(COTTAGE.x, COTTAGE.z) + 9, COTTAGE.z];
+  const tower: [number, number, number] = [OBSERVATORY.x, terrainHeight(OBSERVATORY.x, OBSERVATORY.z) + 24, OBSERVATORY.z];
+  const plane = planePositionAt(t);
+  const labelsIn = progress(frame, 24, 30);
+  return (
+    <>
+      <Pin world={cottage} t={t} text="CLIENT" sub="Ghibli Explorer (browser)" opacity={labelsIn} />
+      <Pin world={tower} t={t} text="SERVER" sub="ghibliapi.vercel.app" opacity={labelsIn} />
+      {plane && reqT > 0 && reqT < 1 && <Pin world={plane} t={t} text="GET /films" color="rgba(76,110,138,0.92)" opacity={1} dy={-46} />}
+      {plane && resT > 0 && unfurl < 0.3 && <Pin world={plane} t={t} text="200 OK · JSON" color="rgba(76,138,79,0.92)" opacity={1} dy={-46} />}
+    </>
+  );
+};
 
 export const Fetch: React.FC = () => {
   const frame = useCurrentFrame();
@@ -70,11 +48,8 @@ export const Fetch: React.FC = () => {
   const sceneIn = progress(frame, 0, 30);
   const sceneOut = 1 - progress(frame, durationInFrames - 24, 24, ease.in);
 
-  const reqT = progress(frame, 70, 150, ease.inOut);
-  const req = arc(reqT, { x: CLIENT.x + 60, y: CLIENT.y - 120 }, { x: SERVER.x - 40, y: SERVER.y - 140 }, 260);
-  const towerGlow = progress(frame, 215, 30) * (1 - 0.3 * progress(frame, 300, 60));
+  const reqT = progress(frame, 70, 93, ease.inOut);
   const resT = progress(frame, 245, 70, ease.inOut);
-  const res = arc(resT, { x: SERVER.x - 40, y: SERVER.y - 140 }, { x: 960, y: 520 }, 160);
   const unfurl = progress(frame, 318, 50, ease.out);
   const stringsCallout = progress(frame, 486, 30, ease.back);
 
@@ -101,23 +76,7 @@ export const Fetch: React.FC = () => {
   return (
     <AbsoluteFill style={{ opacity: sceneIn * sceneOut }}>
       <Chapter index={1} title="Fetching the Data" opacity={progress(frame, 10, 30)} light />
-      <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
-        <Cottage glow={progress(frame, 40, 30)} />
-        <Tower glow={towerGlow} />
-        {reqT > 0 && reqT < 1 && (
-          <>
-            <path
-              d={`M ${CLIENT.x + 60} ${CLIENT.y - 120} Q ${(CLIENT.x + SERVER.x) / 2} ${Math.min(CLIENT.y, SERVER.y) - 400} ${req.x} ${req.y}`}
-              fill="none"
-              stroke="rgba(255,250,235,0.7)"
-              strokeWidth={3}
-              strokeDasharray="10 12"
-            />
-            <Plane x={req.x} y={req.y} angle={req.angle} label="GET /films" color="#4C6E8A" />
-          </>
-        )}
-        {resT > 0 && unfurl < 0.3 && <Plane x={res.x} y={res.y} angle={res.angle + 180} label="200 OK" color="#4C8A4F" />}
-      </svg>
+      <WorldLabels frame={frame} reqT={reqT} resT={resT} unfurl={unfurl} />
 
       {/* HTTP request card */}
       <Paper style={{ left: 620, top: 150, width: 680, padding: "22px 30px", opacity: progress(frame, 30, 30) * (1 - progress(frame, 290, 25)), transform: `translateY(${tween(frame, 30, 30, 20, 0)}px)` }}>
