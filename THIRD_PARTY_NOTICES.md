@@ -1,6 +1,12 @@
-MIT License
+# Third-party notices
+
+The 3D scene draws on techniques from [ghibli-threejs](https://github.com/nicksonthc/ghibli-threejs), [three-anime-style](https://github.com/xymeow/three-anime-style), and [Painted Valley](https://patch.gg/blendi/painted-valley).
+
+## MIT License
 
 Copyright (c) 2026 nicksonthc
+
+Copyright (c) 2026 xymeow
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
