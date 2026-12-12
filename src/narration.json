@@ -2,7 +2,17 @@
   "voice": {
     "id": "JBFqnCBsd6RMkjVDRZzb",
     "name": "George",
-    "model": "eleven_multilingual_v2"
+    "model": "eleven_multilingual_v2",
+    "seed": 1986,
+    "outputFormat": "mp3_44100_128",
+    "settings": {
+      "stability": 0.55,
+      "similarity_boost": 0.8,
+      "style": 0.25,
+      "use_speaker_boost": true,
+      "speed": 1.08
+    },
+    "continuity": false
   },
   "fps": 60,
   "scenes": [

@@ -2,12 +2,23 @@
  "voice": {
   "id": "JBFqnCBsd6RMkjVDRZzb",
   "name": "George",
-  "model": "eleven_multilingual_v2"
+  "model": "eleven_multilingual_v2",
+  "seed": 1986,
+  "outputFormat": "mp3_44100_128",
+  "settings": {
+   "stability": 0.55,
+   "similarity_boost": 0.8,
+   "style": 0.25,
+   "use_speaker_boost": true,
+   "speed": 1.08
+  },
+  "continuity": false
  },
  "scenes": [
   {
    "id": "journey",
-   "audio": "audio/narration/journey.mp3",
+   "hash": "00fbe8f5fb24f0dcc3f6c885d6238ab5aff9f8a32abf0c992e70717cc1bc5ec3",
+   "audio": "audio/narration/00fbe8f5fb24f0dcc3f6c885d6238ab5aff9f8a32abf0c992e70717cc1bc5ec3.mp3",
    "startSec": 0.6,
    "durationSec": 5.805,
    "words": [
@@ -102,7 +113,8 @@
   },
   {
    "id": "fetch",
-   "audio": "audio/narration/fetch.mp3",
+   "hash": "cfd16a0b6032f22407093e9be8321d929e1387b9be8a5630a43f149843032e8a",
+   "audio": "audio/narration/cfd16a0b6032f22407093e9be8321d929e1387b9be8a5630a43f149843032e8a.mp3",
    "startSec": 6.95,
    "durationSec": 9.567,
    "words": [
@@ -257,7 +269,8 @@
   },
   {
    "id": "transform",
-   "audio": "audio/narration/transform.mp3",
+   "hash": "825ce071083f33c60fec2427dcf990ac51b9cddbd4422e625bc8c45d450d3f86",
+   "audio": "audio/narration/825ce071083f33c60fec2427dcf990ac51b9cddbd4422e625bc8c45d450d3f86.mp3",
    "startSec": 17.05,
    "durationSec": 6.362,
    "words": [
@@ -367,7 +380,8 @@
   },
   {
    "id": "sorting",
-   "audio": "audio/narration/sorting.mp3",
+   "hash": "5e02ea99d050a467e2111a3b498b026e784b2bad282e4c5b3cf0614ae1dd71a6",
+   "audio": "audio/narration/5e02ea99d050a467e2111a3b498b026e784b2bad282e4c5b3cf0614ae1dd71a6.mp3",
    "startSec": 24.05,
    "durationSec": 15.325,
    "words": [
@@ -587,7 +601,8 @@
   },
   {
    "id": "search",
-   "audio": "audio/narration/search.mp3",
+   "hash": "130d39add24336d7e38c0b5d47be43fb542894fbef1438caf6359c5c7616b481",
+   "audio": "audio/narration/130d39add24336d7e38c0b5d47be43fb542894fbef1438caf6359c5c7616b481.mp3",
    "startSec": 39.85,
    "durationSec": 9.752,
    "words": [
@@ -752,7 +767,8 @@
   },
   {
    "id": "finale",
-   "audio": "audio/narration/finale.mp3",
+   "hash": "f6c2c301207defd2db5748ff2cf701743b9bb65f46f2bf2d95c4424650d83c6d",
+   "audio": "audio/narration/f6c2c301207defd2db5748ff2cf701743b9bb65f46f2bf2d95c4424650d83c6d.mp3",
    "startSec": 50.15,
    "durationSec": 9.056,
    "words": [

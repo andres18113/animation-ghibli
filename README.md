@@ -38,3 +38,17 @@ The render writes `out/ghibli-explorer.mp4`. Verification checks the video forma
 The film uses Remotion’s frame index as the animation clock. Run `npm run traces` to regenerate the traces from the local snapshot or `npm run benchmark` to measure runtimes on your machine.
 
 The 3D valley uses original procedural geometry. The film cards use posters and banners from the Studio Ghibli API snapshot. [Artwork credits](public/artwork/README.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Narration cache
+
+Narration is synthesised per scene block with ElevenLabs and stored in a content-addressable cache in [`public/audio/narration/`](public/audio/narration/). Each entry is named by the SHA-256 of the exact request: text, voice, model, seed, voice settings, and output format. It holds the MP3 and a JSON file with the character timestamps, duration, checksum, and request. `src/narration.json` is the single source for text and synthesis settings.
+
+```bash
+npm run narration:check        # dry run: hits, misses, and credits it would spend
+npm run narration              # synthesise only new or changed blocks, then rebuild captions and SRT
+npm run narration -- --force=sorting   # regenerate chosen blocks (or --force for all)
+npm run narration -- --offline         # rebuild timelines from the cache; fail instead of calling the API
+npm run narration -- --prune           # delete cache entries no longer referenced
+```
+
+Rendering never calls ElevenLabs. A test fails if any block in `src/narration.json` lacks a cache entry or if `captions.json` is stale. Concurrent runs share one request per block through per-hash lock files. One fixed voice, model, seed, and settings keep the delivery consistent across blocks. Set `voice.continuity` to `true` to send neighbouring text for smoother transitions. That changes the cache key, so the affected blocks are regenerated.

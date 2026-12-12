@@ -8,14 +8,15 @@
     "studio": "remotion studio",
     "traces": "node --import tsx scripts/generate-traces.ts",
     "benchmark": "node --import tsx scripts/benchmark.ts",
-    "narration": "node --env-file=.env scripts/generate-narration.mjs",
+    "narration": "node --env-file-if-exists=.env scripts/generate-narration.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "render": "node scripts/render.mjs",
     "build": "npm run traces && npm run test && npm run typecheck && npm run render && npm run verify",
     "score": "node --env-file=.env scripts/generate-score.mjs",
     "sfx": "node --env-file=.env scripts/generate-sfx.mjs",
-    "verify": "node scripts/verify-render.mjs out/ghibli-explorer.mp4"
+    "verify": "node scripts/verify-render.mjs out/ghibli-explorer.mp4",
+    "narration:check": "node scripts/generate-narration.mjs --dry-run"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
