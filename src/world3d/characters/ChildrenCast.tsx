@@ -3,6 +3,7 @@ import { rng } from "../../video/lib/motion";
 import { WATER_LEVEL } from "../landmarks";
 import { ModelMeshes, tau, type Point } from "../props/model";
 import { childParts } from "./childModel";
+import { ContactShadow } from "./Grounding";
 import { Perches } from "./Perches";
 
 // The actual stairs project left of the clear area. Continue the kittens' grassy
@@ -42,8 +43,10 @@ function Child({ name, time }: { name: Name; time: number }) {
   const wave = .48 + .24 * Math.sin(beat * 1.5) - .37 * Math.cos(beat * .5);
   const tie: Point = ponyo ? [0, 0, 0] : [8, 15, -12];
 
-  return <group visible={t >= 0 && time < mark.window[1]}>
+  return <group>
     <Perches actors={support} />
+    <ContactShadow at={[mark.x, mark.y, mark.z]} width={mark.radius * .78}
+      depth={mark.radius * .7} opacity={.35 - .013 * lift} />
     <group name={name} position={[mark.x, mark.y, mark.z]} rotation-y={mark.yaw} scale={mark.scale / 100}>
       <group position-y={lift} scale-y={ponyo ? 1 + .012 * bounce : 1 - .018 * Math.sin(beat) ** 2}>
         <group rotation-x={ponyo ? .14 * bounce : 0}>

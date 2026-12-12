@@ -1,5 +1,6 @@
 import { lerp, MILL, smooth, terrainHeight, type Vec3 } from "../landmarks";
-import { cameraAt } from "../shots";
+import { cameraAt, shotIndexAt } from "../shots";
+import { ContactShadow } from "./Grounding";
 import { heights, Kitten } from "./Kitten";
 import { Perches } from "./Perches";
 import { SootSprite } from "./SootSprite";
@@ -42,15 +43,17 @@ export const CAST = {
   },
 } as const;
 
-const millPerches = [...CAST.mill.cats, ...CAST.mill.sprites];
+const perches = [...CAST.mill.cats, ...CAST.mill.sprites, ...CAST.dock.cats];
 type Cat = typeof CAST[keyof typeof CAST]["cats"][number];
 type Sprite = typeof CAST.mill.sprites[number];
 const ground = (x: number, z: number): Vec3 => [x, terrainHeight(x, z), z];
-const active = ([start, end]: readonly number[], t: number) => t >= start && t < end;
 
 // Follow the rising crane shot along a ray through each foreground mark.
 // Solve the actual terrain intersection, retaining perspective, shadows and grass occlusion.
 function meadowPlacement(cat: typeof CAST.meadow.cats[number], t: number) {
+  const start = CAST.meadow.window[0], end = CAST.meadow.window[1];
+  // Hold the floor marks in world space on either side of the crane shot.
+  t = Math.min(end - 1e-6, Math.max(start, t));
   const { position: [x, y, z], target, fov } = cameraAt(t);
   const angle = Math.atan2(x - target[0], z - target[2]);
   const pitch = Math.atan2(target[1] - y, Math.hypot(x - target[0], z - target[2]));
@@ -101,6 +104,9 @@ function Actor({ cat, time }: { cat: Cat; time: number }) {
   const head: Vec3 = [x, y + scale * (heights[cat.pose] - 15.7) / 100, z];
   const camera = cameraAt(time).position;
   const lake = "z" in cat && cat.z < 0;
+  const shot = shotIndexAt(time);
+  const name = cat.coat === "ginger" && shot !== (lake ? 4 : 2)
+    ? (lake ? "dock-ginger" : "mill-ginger") : cat.coat;
   let target: Vec3 | undefined;
   if (cat.coat === "michi") {
     const wheel: Vec3 = [MILL.x + 6.15 * Math.cos(.24) + 1.77 * Math.sin(.24), 2.04,
@@ -125,8 +131,10 @@ function Actor({ cat, time }: { cat: Cat; time: number }) {
   } else if (cat.coat === "black") {
     target = [x + lerp(-4, 4, smooth(24, 39, time)), head[1] + 1.4, z + 5];
   } else target = camera;
-  return <>
-    <group position={position} scale={cat.pose === "slouchSit" ? [scale * .72, scale, scale * .76] : scale} rotation-y={cat.yaw} name={cat.coat}>
+  return <group name={`kitten-${cat.seed}`}>
+    <ContactShadow at={position} width={"radius" in cat ? cat.radius * .81 : scale * .22}
+      depth={scale * .25} yaw={cat.yaw} surface={"radius" in cat ? undefined : terrainHeight} />
+    <group position={position} scale={cat.pose === "slouchSit" ? [scale * .72, scale, scale * .76] : scale} rotation-y={cat.yaw} name={name}>
       <Kitten {...cat} time={time}
         lookAt={target && aim(head, target, cat.yaw)} />
     </group>
@@ -134,22 +142,23 @@ function Actor({ cat, time }: { cat: Cat; time: number }) {
       <sphereGeometry args={[1, 8, 6]} />
       <meshStandardMaterial color="#fffbc0" emissive="#ffe967" emissiveIntensity={2} />
     </mesh>}
-  </>;
+  </group>;
 }
 
 export function KittenCast({ time }: { time: number }) {
-  return <>{Object.entries(CAST).map(([name, group]) => {
-    const visible = active(group.window, time);
-    return <group key={name} visible={visible}>
-      {visible && "sprites" in group && <Perches actors={millPerches} />}
-      {visible && name === "dock" && <Perches actors={CAST.dock.cats} />}
-      {visible && group.cats.map(cat => <Actor key={cat.seed} cat={cat} time={time} />)}
-      {visible && name === "mill" && CAST.mill.sprites.map(s => {
-        const { position, scale, stretch } = spritePlacement(s, time);
-        return <group key={s.seed} name={`soot-${s.seed}`} position={position} rotation-y={s.yaw} scale={scale}>
+  return <>
+    <Perches actors={perches} />
+    {Object.values(CAST).flatMap(group => [...group.cats]).map(cat =>
+      <Actor key={cat.seed} cat={cat} time={time} />)}
+    {CAST.mill.sprites.map(s => {
+      const { position, scale, stretch } = spritePlacement(s, time);
+      return <group key={s.seed}>
+        <ContactShadow at={[position[0], s.y, position[2]]} width={scale * .14}
+          opacity={.31 / (1 + (position[1] - s.y) * 2)} />
+        <group name={`soot-${s.seed}`} position={position} rotation-y={s.yaw} scale={scale}>
           <SootSprite {...s} stretch={stretch} />
-        </group>;
-      })}
-    </group>;
-  })}</>;
+        </group>
+      </group>;
+    })}
+  </>;
 }

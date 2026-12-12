@@ -9,7 +9,6 @@ const belly = "#ffe3a2";
 function forestBody() {
   const m = new SpiritModel();
   m.oval([0, 1.19, 0], [1.04, 1.24, .87], fur, 18);
-  m.oval([0, 1.05, .43], [.89, .97, .55], belly, 16);
   for (const s of sides) {
     m.oval([s * .94, 1.2, .09], [.26, .72, .32], fur, 10, [0, 0, s * .23]);
     m.oval([s * .53, .26, .47], [.39, .29, .49], fur, 10);
@@ -18,6 +17,12 @@ function forestBody() {
       m.tip([s * 1.06 + d * .08, .63, .22], [s * 1.07 + d * .09, .46, .27], .04, ivory);
     }
   }
+  return m.finish({ grounded: true });
+}
+
+function forestBelly() {
+  const m = new SpiritModel();
+  m.oval([0, 1.05, .43], [.89, .97, .55], belly, 16);
   for (const count of [3, 4]) {
     const y = count === 3 ? 1.74 : 1.5;
     for (let i = 0; i < count; i++) {
@@ -63,33 +68,20 @@ function ear() {
   return m.finish();
 }
 
-// A leafy mantle hides the torso against the right-hand treetops.
-function leafMantle() {
-  const m = new SpiritModel();
-  for (let i = -3; i <= 3; i++) {
-    const x = i * .37;
-    const y = 1.27 - .04 * Math.abs(i) + .065 * Math.sin(4 * i);
-    m.stone([x, y - .42, .81], [.63, .76, .54], "#305846", i, 1);
-    m.stone([x, y, .95], [.48, .43, .4], i % 2 ? "#507841" : "#426c40", 13 + i, 1);
-    m.stone([x + .12, y + .23, 1.06], [.29, .18, .26], i % 2 ? "#799342" : "#63823e", 27 + i, 1);
-  }
-  return m.finish();
-}
-
 const slowBlink = blinkTrack(518, .21);
 
 export function totoroPose(time: number, peeking: boolean) {
   // Compensate for perspective at the far right before tilting the head.
-  const tilt = peeking ? -.235 + .068 * Math.sin((time - 25.88) * 1.86) : .24 * Math.sin(time * 1.71);
-  const rotation: Point = [peeking ? .29 : -.12, .14 * Math.cos(time * 1.5), tilt];
+  const tilt = peeking ? -.235 + .068 * Math.sin((time - 25.88) * 1.86) : .052 * Math.sin(time * .93);
+  const rotation: Point = [peeking ? .29 : -.09, .074 * Math.cos(time * .91), tilt];
   return {
     rotation,
-    breath: 1 + .009 * Math.sin(3.6 * time),
+    breath: 1 + .015 * Math.sin(2.6 * time),
     eyeHeight: peeking ? .342 : .265,
     blink: peeking ? Math.min(1, Math.max(.05, Math.abs(time - 25.62) / .11)) : slowBlink(time),
     earScale: peeking ? .82 : 1,
     earAngle(side: number) {
-      const twitch = Math.sin(27 * time) * Math.max(0, Math.cos(3 * time + side)) ** 16;
+      const twitch = Math.sin(23 * time) * Math.max(0, Math.cos(.89 * time + side)) ** 36;
       return -side * (.17 + .2 * twitch);
     },
   };
@@ -100,12 +92,14 @@ export function Totoro({ time, peeking }: { time: number; peeking: boolean }) {
   const head = useModel(forestHead);
   const eyes = useModel(forestEyes);
   const ears = useModel(ear);
-  const leaves = useModel(leafMantle);
+  const belly = useModel(forestBelly);
   const pose = totoroPose(time, peeking);
-  return <group scale-y={pose.breath}>
-    <group visible={!peeking}><ModelMeshes model={body} /></group>
-    <group visible={peeking} scale={[.8, 1, 1]}><ModelMeshes model={leaves} /></group>
-    <group position-y={2.08} rotation={pose.rotation}>
+  return <group>
+    <ModelMeshes model={body} />
+    <group scale={[1 + (pose.breath - 1) * .55, pose.breath, pose.breath]}>
+      <ModelMeshes model={belly} />
+    </group>
+    <group name="Totoro head" position-y={2.08 * (peeking ? pose.breath : 1)} rotation={pose.rotation}>
       <ModelMeshes model={head} />
       <group position-y={pose.eyeHeight} scale-y={pose.blink}><ModelMeshes model={eyes} /></group>
       {sides.map(s => {
@@ -191,25 +185,29 @@ function plume() {
 }
 
 const catBlink = blinkTrack(776);
-export function Catbus({ time, running }: { time: number; running: boolean }) {
+export function Catbus({ time, run, phase, stretch }: {
+  time: number; run: number; phase: number; stretch: number;
+}) {
   const body = useModel(busBody);
   const face = useModel(busFace);
   const eyes = useModel(busEyes);
   const leg = useModel(paw);
   const tail = useModel(plume);
-  return <group scale-y={1 + .014 * Math.sin(time * 4)}>
+  const breadth = 1 / Math.sqrt(stretch);
+  return <group scale={[breadth, stretch * (1 + .009 * Math.sin(time * 3)), breadth]}>
     <ModelMeshes model={body} />
-    <group position={[2.59, 2.182, 0]} rotation-y={Math.PI / 2 + (running ? .5 : -.69) + .07 * Math.sin(3 * time)}>
+    <group position={[2.59, 2.182, 0]} rotation-y={Math.PI / 2 + (-.69 + 1.19 * run) + .07 * Math.sin(3 * time)}>
       <ModelMeshes model={face} />
       <group position-y={.396} scale-y={catBlink(time)}><ModelMeshes model={eyes} /></group>
     </group>
-    <group position={[-2.85, 1.88, 0]} rotation={[0, .28 * Math.sin(3 * time), -.25 + .18 * Math.sin(time * 4)]}>
+    <group position={[-2.85, 1.88, 0]} rotation={[0, (.16 + .12 * run) * Math.sin(2.2 * time), -.25 + (.075 + .105 * run) * Math.sin(time * 3.2)]}>
       <ModelMeshes model={tail} />
     </group>
     {sides.flatMap(s => Array.from({ length: 6 }, (_, i) => {
-      const phase = time * 12 - .69 * i + s * .79;
+      const swing = Math.PI * 2 * phase - .69 * i + s * .79;
+      const idle = .025 * Math.sin(time * 2.7 - i * .78 + s);
       return <group key={s * (i + 1)} position={[i * .9 - 2.33, 1.005, s * 1.05]}
-        rotation-z={running ? .76 * Math.sin(phase) : 0}>
+        rotation-z={run * .73 * Math.sin(swing) + (1 - run) * idle}>
         <ModelMeshes model={leg} />
       </group>;
     }))}

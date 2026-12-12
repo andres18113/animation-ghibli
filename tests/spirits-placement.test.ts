@@ -102,7 +102,7 @@ describe("Spirit cameos in film pixels", () => {
     const samples: [Cue, number[], number, number, number, number, number][] = [
       ["turnip", [56.8, 57.1, 57.4, 57.55], 4, 0, 200, 40, 60],
       ["wait", [56.8, 57.8, 59, 60], 4, 350, 650, 75, 110],
-      ["sit", [58.3, 59, 60], 3.2, 600, 820, 90, 120],
+      ["sit", [58.3, 59, 60], 3.2, 600, 820, 100, 145],
     ];
     for (const [cue, times, height, left, right, min, max] of samples) {
       for (const time of times) {

@@ -1,5 +1,8 @@
 import React from "react";
-import { Color } from "three";
+import { Color, Vector3 } from "three";
+import { islandResidents, ResidentKittens } from "../characters/ResidentKittens";
+import { ISLAND } from "../landmarks";
+import { cameraAt } from "../shots";
 import { rng } from "../../video/lib/motion";
 import { cycle, Puffs } from "./atmosphere";
 import { FlowSheet, type WaterPath } from "./FlowSheet";
@@ -7,6 +10,10 @@ import { IslandCamphor } from "./GreatTree";
 import { ModelBuilder, ModelMeshes, palette, solid, surface, tau, useModel, wedge, type Point, type PropOptions } from "./model";
 
 const meadowRim = 26.1;
+export const islandYaw = (time: number) => -.35 + Math.sin(time * .10) * .024;
+const islandLift = (time: number) => .52 * Math.sin(time * .54);
+const islandRoll = (time: number) => .009 * Math.sin(time * .37);
+const up = new Vector3(0, 1, 0), forward = new Vector3(0, 0, 1);
 const layers = [
   [0.22, -30.0, -9.6, 0.12, "#6e6375"], [3.8, -26.0, -8.7, 0.62, "#75687c"],
   [5.7, -20.2, -6.4, 0.98, "#897582"], [7.5, -18.8, -6.1, 0.77, "#a18588"],
@@ -38,6 +45,8 @@ function plateauHeight(x: number, z: number, edgeY = meadowRim) {
   return edgeY + (2.84 + 0.92 * Math.sin(x * 0.14 - z * 0.16) +
     0.47 * Math.cos(x * 0.28 + z * 0.22)) * Math.max(0, 1 - (Math.hypot(x / 28, z / 18) ** 1.5));
 }
+
+export const islandSurface = (x: number, z: number) => plateauHeight(x, z);
 
 function turfPoint(u: number, v: number): Point {
   const [edgeX, edgeY, edgeZ] = ring(u * tau, layers.length - 1);
@@ -247,11 +256,16 @@ const wideSheet = fallPath(-0.14, 0.02, 3.75, 46.7);
 const mainSheet = fallPath(0.25, 0.30, 2.80, 48.4);
 const silverThread = fallPath(-1.37, 0.36, 0.52, 42.8);
 
-export const FloatingIsland: React.FC<PropOptions> = ({ time = 0 }) => {
+export const FloatingIsland: React.FC<PropOptions & { residents?: boolean }> = ({ time = 0, residents = false }) => {
   const island = useModel(buildIsland);
   const companion = useModel(buildCompanionRock);
-  return <group name="FloatingIsland" position-y={0.52 * Math.sin(time * 0.54)}
-    rotation-z={0.009 * Math.sin(time * 0.37)}>
+  const eye = new Vector3(...cameraAt(time).position).sub(new Vector3(...ISLAND))
+    .applyAxisAngle(up, -islandYaw(time)).sub(new Vector3(0, islandLift(time), 0))
+    .applyAxisAngle(forward, -islandRoll(time)).toArray();
+  return <group name="FloatingIsland" position-y={islandLift(time)} rotation-z={islandRoll(time)}>
+    {residents && <group userData={{ castLighting: true }}>
+      <ResidentKittens marks={islandResidents} time={time} eye={eye} surface={islandSurface} />
+    </group>}
     <ModelMeshes model={island} />
     <group position={[8.6, plateauHeight(8.6, -3.1) - 0.13, -3.1]} scale={0.39} rotation-y={0.30}>
       <IslandCamphor time={time} />

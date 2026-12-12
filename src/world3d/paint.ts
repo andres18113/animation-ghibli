@@ -134,7 +134,7 @@ export function makeCanopyDepth(uniforms: PaintUniforms) {
 
 const painted = new WeakMap<MeshStandardMaterial, PaintUniforms>();
 
-function paintMaterial(material: MeshStandardMaterial, uniforms: PaintUniforms) {
+function paintMaterial(material: MeshStandardMaterial, uniforms: PaintUniforms, castLighting: boolean) {
   if (painted.get(material) === uniforms) return;
   const mode = material.userData.paintCanopy ? 1 : 0;
   const originalCompile = material.onBeforeCompile;
@@ -182,11 +182,15 @@ function paintMaterial(material: MeshStandardMaterial, uniforms: PaintUniforms) 
       float lamp = lampAmount * .82 * (1. - smoothstep(.6, 8., lampDistance));
       float paintShadow = getShadowMask();
       outgoingLight = celSurface(pigment, band, paintShadow) + pigment * (edge * paintShadow * vec3(1.,.69,.25) + lamp * vec3(1.25,.55,.14)) + totalEmissiveRadiance;
+      #if ${Number(castLighting)}
+        vec3 skyTint = skyMid / max(dot(skyMid, vec3(.2126,.7152,.0722)), .07);
+        outgoingLight *= mix(vec3(1.), skyTint, ambientLevel * (.27 - .17 * band * paintShadow));
+      #endif
       outgoingLight = atmospheric(outgoingLight, paintPosition);
       #include <opaque_fragment>
     `).replace("#include <fog_fragment>", "");
   };
-  material.customProgramCacheKey = () => `${originalKey}/painted-valley/${mode}`;
+  material.customProgramCacheKey = () => `${originalKey}/painted-valley/${mode}/${Number(castLighting)}`;
   material.needsUpdate = true;
   painted.set(material, uniforms);
 }
@@ -195,10 +199,14 @@ export function paintStandardMaterials(scene: Object3D, uniforms: PaintUniforms,
   scene.traverse((object) => {
     const mesh = object as Mesh;
     if (!mesh.isMesh) return;
+    let castLighting = false;
+    for (let node: Object3D | null = mesh; node && !castLighting; node = node.parent) {
+      castLighting = node.userData.castLighting === true;
+    }
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const material of materials) {
       if (!(material instanceof MeshStandardMaterial)) continue;
-      paintMaterial(material, uniforms);
+      paintMaterial(material, uniforms, castLighting);
       if (material.userData.paintCanopy && mesh.castShadow && !mesh.customDepthMaterial) mesh.customDepthMaterial = canopyDepth;
     }
   });

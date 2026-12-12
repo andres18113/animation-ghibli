@@ -14,13 +14,14 @@ import {
 import { createPaintUniforms, makeCanopyDepth, paintStandardMaterials, setPaintLighting } from "./paint";
 import { Cottage } from "./props/Cottage";
 import { Dock } from "./props/Dock";
-import { FloatingIsland } from "./props/FloatingIsland";
+import { FloatingIsland, islandYaw } from "./props/FloatingIsland";
 import { GreatTree } from "./props/GreatTree";
 import { Lantern } from "./props/Lantern";
 import { Observatory } from "./props/Observatory";
 import { KittenCast } from "./characters/KittenCast";
 import { SpiritCast } from "./characters/SpiritCast";
 import { ChildrenCast } from "./characters/ChildrenCast";
+import { ResidentKittens, valleyResidents } from "./characters/ResidentKittens";
 import { StoneBridge } from "./props/StoneBridge";
 import { WaterMill } from "./props/WaterMill";
 import {
@@ -112,15 +113,15 @@ function Valley({ time }: { time: number }) {
       shadow-mapSize={[2048, 2048]} shadow-bias={-.00026} shadow-normalBias={.105} shadow-radius={2.4} />
     <Sky uniforms={uniforms} aboveClouds={intro} />
     <Life uniforms={uniforms} time={time} aboveClouds={intro} />
-    <group visible={intro} position={ISLAND} rotation-y={-.35 + Math.sin(time * .10) * .024}>
-      <FloatingIsland time={time} windowGlow={glow} />
+    <group visible={intro} position={ISLAND} rotation-y={islandYaw(time)}>
+      <FloatingIsland time={time} windowGlow={glow} residents />
     </group>
     <group visible={!intro}>
       <Ground uniforms={uniforms} contactMap={trees.contacts} contactSpan={CONTACT_SPAN}
         lakeMirror={trees.lakeMirror} mirrorRiseSpan={MIRROR_RISE_SPAN} />
       <Lakeshore />
       <Vegetation uniforms={uniforms} shot={shot} trees={trees.group} />
-      <group ref={greatTree} visible={shot !== 2} position={[GREAT_TREE.x, terrainHeight(GREAT_TREE.x, GREAT_TREE.z), GREAT_TREE.z]}>
+      <group ref={greatTree} position={[GREAT_TREE.x, terrainHeight(GREAT_TREE.x, GREAT_TREE.z), GREAT_TREE.z]}>
         <GreatTree time={time} windowGlow={glow} />
       </group>
       <group position={[COTTAGE.x, terrainHeight(COTTAGE.x, COTTAGE.z), COTTAGE.z]} rotation-y={COTTAGE_YAW}>
@@ -143,6 +144,9 @@ function Valley({ time }: { time: number }) {
       <group position={[lampX, lampY - .76, lampZ]}>
         <Lantern time={time} windowGlow={glow} />
       </group>
+    </group>
+    <group userData={{ castLighting: true }}>
+      <ResidentKittens marks={valleyResidents} time={time} />
       <KittenCast time={time} />
       <SpiritCast time={time} />
       <ChildrenCast time={time} />
