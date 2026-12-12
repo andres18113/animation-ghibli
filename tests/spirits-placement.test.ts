@@ -1,5 +1,6 @@
 import { Euler, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
+import { totoroPose } from "../src/world3d/characters/ForestSpirits";
 import { active, SPIRITS, spiritPose } from "../src/world3d/characters/SpiritCast";
 import { projectToScreen } from "../src/world3d/shots";
 
@@ -50,37 +51,58 @@ describe("Spirit cameos in film pixels", () => {
     }
   });
 
-  it("flies above the race, clearing the two labels", () => {
-    for (const time of [24.6, 25.7, 26.55, 27, 28.8, 30]) {
+  it("keeps the broom clear of both pills and west of the peek until Totoro leaves", () => {
+    for (let frame = 1452; frame < 1770; frame++) {
+      const time = frame / 60;
       const point = projection("riders", time);
-      const shoe = point(0, -1.1);
-      const bow = point(0, 1.1);
-      between(bow.x, 0, 1920);
-      between(bow.y, bow.x < 320 || bow.x > 1090 ? 60 : 40, 190);
-      between(shoe.y, 40, 190);
-      between(shoe.y - bow.y, 60, 120);
-      between(point(1.43, 0).x - point(-1.87, 0).x, 60, 120);
+      const shoe = point(0, -.9);
+      const bow = point(0, .9);
+      const straw = point(-1.87, -.3);
+      const handle = point(1.43, -.35);
+      between(bow.y, 140, 200);
+      between(shoe.y, 140, 200);
+      between(shoe.y - bow.y, 46, 60);
+      between(handle.x - straw.x, 90, 120);
+      expect(straw.x).toBeGreaterThanOrEqual(600);
+      if (time < 27.6) expect(handle.x).toBeLessThan(1500);
     }
+    expect(projection("riders", 29.49)(-1.87, -.3).x).toBeGreaterThan(1920);
   });
 
-  it("shows just the crown and ears above the panel edge", () => {
-    for (const time of [24.6, 25.7, 26.55, 28, 29.9]) {
+  it("peeks above the right treeline and ducks before the header arrives", () => {
+    for (const time of [25, 25.62, 26, 26.5, 26.95]) {
       const point = projection("peek", time);
-      const ear = point(.41, 2.99);
-      const crown = point(0, 2.81);
-      between(ear.x, 600, 900);
-      between(ear.y, 120, 150);
-      between(crown.y, 120, 190);
-      between(200 - ear.y, 50, 90);
-      expect(point(0, 2.1).y).toBeGreaterThan(200);
+      const pose = totoroPose(time, true);
+      const headPoint = (v: Vector3) => {
+        v.applyEuler(new Euler(...pose.rotation));
+        return point(v.x, (2.08 + v.y) * pose.breath, v.z);
+      };
+      const tips = [-1, 1].map(side => {
+        const ear = headPoint(new Vector3(0, .52 * pose.earScale, 0)
+          .applyEuler(new Euler(0, 0, pose.earAngle(side))).add(new Vector3(side * .409, .59, 0)));
+        const eye = headPoint(new Vector3(side * .354, pose.eyeHeight, .65));
+        for (const p of [ear, eye]) {
+          between(p.x, 1500, 1800);
+          between(p.y, 80, 200);
+        }
+        return ear.y;
+      });
+      const leafEdge = point(.12 * .8, 1.68 * pose.breath, 1.06);
+      between(leafEdge.y - Math.min(...tips), 110, 150);
     }
+    expect(totoroPose(25.62, true).blink).toBeLessThan(.1);
+    for (const time of [24.3, 27.59]) {
+      expect(projection("peek", time)(0, 3.2).y).toBeGreaterThan(330);
+    }
+    expect(active("peek", 27.6)).toBe(false);
+    expect(active("peek", 27.8)).toBe(false);
   });
 
   it("stages the ridge and tree below the closing text", () => {
     const samples: [Cue, number[], number, number, number, number, number][] = [
       ["turnip", [56.8, 57.1, 57.4, 57.55], 4, 0, 200, 40, 60],
-      ["wait", [56.8, 57.8, 59, 60], 4, 400, 650, 55, 100],
-      ["sit", [58.3, 59, 60], 3.2, 600, 820, 70, 140],
+      ["wait", [56.8, 57.8, 59, 60], 4, 350, 650, 75, 110],
+      ["sit", [58.3, 59, 60], 3.2, 600, 820, 90, 120],
     ];
     for (const [cue, times, height, left, right, min, max] of samples) {
       for (const time of times) {
@@ -89,9 +111,15 @@ describe("Spirit cameos in film pixels", () => {
         const top = point(0, height);
         for (const p of [base, top]) {
           between(p.x, left, right);
-          between(p.y, 620, 920);
+          between(p.y, cue === "turnip" ? 620 : 680, 920);
         }
         between(base.y - top.y, min, max);
+        if (cue === "wait") {
+          // The three-quarter view runs from the rear window to the far front paw.
+          const window = point(-2.24, 3.25, 1.65);
+          const paw = point(2.61, .21, -1.32);
+          between(paw.x - window.x, 140, 180);
+        }
       }
     }
   });

@@ -70,7 +70,7 @@ export function Riders({ time }: { time: number }) {
   const rider = useModel(witch);
   const cat = useModel(familiar);
   const tail = useModel(curl);
-  return <group position-y={-.48} rotation={[.148 * Math.sin(time * 2), 0, -.069 * Math.cos(2.5 * time)]}>
+  return <group position-y={-.395} scale-y={.82} rotation={[.148 * Math.sin(time * 2), 0, -.069 * Math.cos(2.5 * time)]}>
     <ModelMeshes model={stick} />
     <group rotation-z={.05 * Math.sin(4 * time)}><ModelMeshes model={rider} /></group>
     <group position={[-.688, .111, 0]} rotation-y={.19 * Math.sin(3 * time)}>

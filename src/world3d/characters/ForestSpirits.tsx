@@ -1,5 +1,5 @@
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { ModelMeshes, surface, useModel } from "../props/model";
+import { ModelMeshes, surface, useModel, type Point } from "../props/model";
 import { blinkTrack, ink, ivory, sides, SpiritModel } from "./spiritModel";
 
 const fur = "#82796b";
@@ -63,23 +63,54 @@ function ear() {
   return m.finish();
 }
 
+// A leafy mantle hides the torso against the right-hand treetops.
+function leafMantle() {
+  const m = new SpiritModel();
+  for (let i = -3; i <= 3; i++) {
+    const x = i * .37;
+    const y = 1.27 - .04 * Math.abs(i) + .065 * Math.sin(4 * i);
+    m.stone([x, y - .42, .81], [.63, .76, .54], "#305846", i, 1);
+    m.stone([x, y, .95], [.48, .43, .4], i % 2 ? "#507841" : "#426c40", 13 + i, 1);
+    m.stone([x + .12, y + .23, 1.06], [.29, .18, .26], i % 2 ? "#799342" : "#63823e", 27 + i, 1);
+  }
+  return m.finish();
+}
+
 const slowBlink = blinkTrack(518, .21);
+
+export function totoroPose(time: number, peeking: boolean) {
+  // Compensate for perspective at the far right before tilting the head.
+  const tilt = peeking ? -.235 + .068 * Math.sin((time - 25.88) * 1.86) : .24 * Math.sin(time * 1.71);
+  const rotation: Point = [peeking ? .29 : -.12, .14 * Math.cos(time * 1.5), tilt];
+  return {
+    rotation,
+    breath: 1 + .009 * Math.sin(3.6 * time),
+    eyeHeight: peeking ? .342 : .265,
+    blink: peeking ? Math.min(1, Math.max(.05, Math.abs(time - 25.62) / .11)) : slowBlink(time),
+    earScale: peeking ? .82 : 1,
+    earAngle(side: number) {
+      const twitch = Math.sin(27 * time) * Math.max(0, Math.cos(3 * time + side)) ** 16;
+      return -side * (.17 + .2 * twitch);
+    },
+  };
+}
 
 export function Totoro({ time, peeking }: { time: number; peeking: boolean }) {
   const body = useModel(forestBody);
   const head = useModel(forestHead);
   const eyes = useModel(forestEyes);
   const ears = useModel(ear);
-  const tilt = Math.sin(time * 1.71);
-  return <group scale-y={1 + .009 * Math.sin(3.6 * time)}>
-    <ModelMeshes model={body} />
-    <group position-y={2.08} rotation={[-.12, .14 * Math.cos(time * 1.5), (peeking ? .04 : .24) * tilt]}>
+  const leaves = useModel(leafMantle);
+  const pose = totoroPose(time, peeking);
+  return <group scale-y={pose.breath}>
+    <group visible={!peeking}><ModelMeshes model={body} /></group>
+    <group visible={peeking} scale={[.8, 1, 1]}><ModelMeshes model={leaves} /></group>
+    <group position-y={2.08} rotation={pose.rotation}>
       <ModelMeshes model={head} />
-      <group position-y={peeking ? .312 : .265} scale-y={slowBlink(time)}><ModelMeshes model={eyes} /></group>
+      <group position-y={pose.eyeHeight} scale-y={pose.blink}><ModelMeshes model={eyes} /></group>
       {sides.map(s => {
-        const twitch = Math.sin(27 * time) * Math.max(0, Math.cos(3 * time + s)) ** 16;
-        return <group key={s} position={[s * .409, .59, 0]} scale-y={peeking ? .615 : 1}
-          rotation-z={-s * (.17 + .2 * twitch)}>
+        return <group key={s} position={[s * .409, .59, 0]} scale-y={pose.earScale}
+          rotation-z={pose.earAngle(s)}>
           <ModelMeshes model={ears} />
         </group>;
       })}

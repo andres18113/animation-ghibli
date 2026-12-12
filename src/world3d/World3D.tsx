@@ -20,6 +20,7 @@ import { Lantern } from "./props/Lantern";
 import { Observatory } from "./props/Observatory";
 import { KittenCast } from "./characters/KittenCast";
 import { SpiritCast } from "./characters/SpiritCast";
+import { ChildrenCast } from "./characters/ChildrenCast";
 import { StoneBridge } from "./props/StoneBridge";
 import { WaterMill } from "./props/WaterMill";
 import {
@@ -144,6 +145,7 @@ function Valley({ time }: { time: number }) {
       </group>
       <KittenCast time={time} />
       <SpiritCast time={time} />
+      <ChildrenCast time={time} />
     </group>
   </>;
 }

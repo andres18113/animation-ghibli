@@ -1,8 +1,11 @@
+import { createRoot, extend, flushSync } from "@react-three/fiber";
+import { createElement } from "react";
+import * as THREE from "three";
 import { expect, it } from "vitest";
-import { CAST, placement, spritePlacement } from "../src/world3d/characters/KittenCast";
+import { CAST, KittenCast, placement } from "../src/world3d/characters/KittenCast";
 import { heights, kittenParts } from "../src/world3d/characters/Kitten";
 import { spriteModel } from "../src/world3d/characters/SootSprite";
-import { DOCK, terrainHeight, type Vec3 } from "../src/world3d/landmarks";
+import { MILL, WATER_LEVEL, terrainHeight, type Vec3 } from "../src/world3d/landmarks";
 import { projectToScreen } from "../src/world3d/shots";
 
 function within(value: number, min: number, max: number) {
@@ -22,19 +25,65 @@ function check([x, y, z]: Vec3, height: number, t: number, [left, right, top, bo
   within(base.y - tip.y, min, max);
 }
 
-const mill: Region = [1080, 1880, 640, 960];
-it("stages the mill cats and hopping workers before the card grid", () => {
-  for (const t of [16.9, 17.25, 17.8, 18.4, 19, 19.6, 20.3, 20.6]) {
-    for (const cat of CAST.mill.cats) {
-      const { position, scale } = placement(cat, t);
-      const [min, max] = cat.coat === "michi" ? [150, 200] : cat.coat === "grey" ? [40, 55] : [80, 95];
-      check(position, scale * heights[cat.pose] / 100, t, mill, min, max);
+// Mount the real animated hierarchy with a no-op renderer. No browser or WebGL required.
+async function withCast(times: number[], inspect: (scene: THREE.Scene, time: number) => void) {
+  const { Group, Mesh, MeshStandardMaterial, SphereGeometry } = THREE;
+  extend({ Group, Mesh, MeshStandardMaterial, SphereGeometry });
+  const scene = new THREE.Scene();
+  const root = createRoot(new EventTarget());
+  const gl = { render() {}, setSize() {}, setPixelRatio() {} };
+  await root.configure({ scene, gl, frameloop: "never", size: { width: 1920, height: 1080, top: 0, left: 0 } });
+  try {
+    for (const time of times) {
+      flushSync(() => root.render(createElement(KittenCast, { time })));
+      scene.updateMatrixWorld();
+      inspect(scene, time);
     }
-    for (const s of CAST.mill.sprites) {
-      const { position, scale, stretch } = spritePlacement(s, t);
-      check(position, (s.candy ? .35 : .22) * scale * stretch, t, mill, s.candy ? 27 : 14, s.candy ? 54 : 32);
-    }
+  } finally {
+    root.unmount();
   }
+}
+
+function bounds(scene: THREE.Scene, name: string, t: number, zone: Region, min: number, max: number) {
+  const actor = scene.getObjectByName(name);
+  if (!actor) throw new Error(`Missing ${name} at ${t}`);
+  const point = new THREE.Vector3();
+  const screen = new THREE.Box2();
+  let clearance = Infinity, bottom = Infinity;
+  actor.traverseVisible(mesh => {
+    if (!(mesh instanceof THREE.Mesh)) return;
+    const vertices = mesh.geometry.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      point.fromBufferAttribute(vertices, i).applyMatrix4(mesh.matrixWorld);
+      const projected = projectToScreen(point.toArray(), t);
+      screen.expandByPoint(new THREE.Vector2(projected.x, projected.y));
+      bottom = Math.min(bottom, point.y);
+      // Inverse mill yaw. The axle is at local z=1.77, its front cap reaches +.96.
+      const localZ = (point.x - MILL.x) * Math.sin(.24) + (point.z - MILL.z) * Math.cos(.24);
+      clearance = Math.min(clearance, localZ - 1.77 - .96);
+    }
+  });
+  within(screen.min.x, zone[0], zone[1]);
+  within(screen.max.x, zone[0], zone[1]);
+  within(screen.min.y, zone[2], zone[3]);
+  within(screen.max.y, zone[2], zone[3]);
+  within(screen.max.y - screen.min.y, min, max);
+  if (t < CAST.mill.window[1]) expect(clearance).toBeGreaterThan(0);
+  else expect(bottom).toBeGreaterThan(WATER_LEVEL);
+  return screen;
+}
+
+it("keeps the full mill silhouettes in front of the wheel and clear of Michi", async () => {
+  const mill: Region = [1080, 1880, 640, 960];
+  await withCast([16.9, 17.25, 17.8, 18, 18.4, 19, 19.6, 20.3, 20.6], (scene, t) => {
+    const hero = bounds(scene, "michi", t, [1380, 1820, 700, 960], 180, 220);
+    for (const cat of ["ginger", "grey"]) {
+      expect(hero.intersectsBox(bounds(scene, cat, t, mill, 110, 170))).toBe(false);
+    }
+    for (const sprite of CAST.mill.sprites) {
+      expect(hero.intersectsBox(bounds(scene, `soot-${sprite.seed}`, t, mill, 35, 60))).toBe(false);
+    }
+  });
 });
 
 it("keeps the four meadow silhouettes grounded in the two grass corners", () => {
@@ -48,19 +97,15 @@ it("keeps the four meadow silhouettes grounded in the two grass corners", () => 
   }
 });
 
-it("keeps the lake trio on the end planks and measures their achievable screen bounds", () => {
-  for (const t of [39.6, 39.7, 40.5, 41.4, 42.8]) {
-    // Even the far right corner of the last plank falls left of the requested x=1000.
-    const deck = terrainHeight(DOCK.x, DOCK.z) + .975;
-    expect(projectToScreen([DOCK.x + 2.51, deck, DOCK.z - 5.2], t).x).toBeLessThan(1000);
+it("grounds the dusk trio on rock above water and clear of the search panel", async () => {
+  await withCast([39.7, 40.5, 41, 41.4, 42.8], (scene, t) => {
     for (const cat of CAST.dock.cats) {
-      const { position, scale } = placement(cat, t);
-      within(position[0], DOCK.x - 2.3, DOCK.x + 2.3);
-      within(position[1], deck - .05, deck + .05);
-      within(position[2], DOCK.z - 5.18, DOCK.z - 4);
-      check(position, scale * heights[cat.pose] / 100, t, [650, 855, 120, 900], 54, 72);
+      bounds(scene, cat.coat, t, [1050, 1800, 650, 930], 90, 150);
+      const ray = new THREE.Raycaster(new THREE.Vector3(cat.x, cat.y + .1, cat.z), new THREE.Vector3(0, -1, 0));
+      const support = scene.getObjectByName("ledges")!;
+      expect(ray.intersectObject(support)[0].point.y).toBeCloseTo(cat.y);
     }
-  }
+  });
 });
 
 it("keeps the merged character models below 6000 triangles each", () => {
