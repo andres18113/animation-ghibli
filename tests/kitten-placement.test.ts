@@ -2,6 +2,7 @@ import { createRoot, extend, flushSync } from "@react-three/fiber";
 import { createElement } from "react";
 import * as THREE from "three";
 import { expect, it } from "vitest";
+import { ChildrenCast } from "../src/world3d/characters/ChildrenCast";
 import { CAST, KittenCast, placement } from "../src/world3d/characters/KittenCast";
 import { heights, kittenParts } from "../src/world3d/characters/Kitten";
 import { spriteModel } from "../src/world3d/characters/SootSprite";
@@ -35,7 +36,10 @@ async function withCast(times: number[], inspect: (scene: THREE.Scene, time: num
   await root.configure({ scene, gl, frameloop: "never", size: { width: 1920, height: 1080, top: 0, left: 0 } });
   try {
     for (const time of times) {
-      flushSync(() => root.render(createElement(KittenCast, { time })));
+      flushSync(() => root.render(createElement("group", null,
+        createElement(KittenCast, { time }),
+        time >= CAST.dock.window[0] && createElement(ChildrenCast, { time }),
+      )));
       scene.updateMatrixWorld();
       inspect(scene, time);
     }
@@ -87,6 +91,7 @@ it("keeps the full mill silhouettes in front of the wheel and clear of Michi", a
 });
 
 it("keeps the four meadow silhouettes grounded in the two grass corners", () => {
+  expect(CAST.meadow.cats.map(cat => cat.coat)).toEqual(["calico", "white", "black", "brown"]);
   for (const t of [23.8, 25, 27, 29, 30.9, 32, 34, 36, 38, 39.59]) {
     for (const cat of CAST.meadow.cats) {
       const { position, scale } = placement(cat, t);
@@ -97,10 +102,18 @@ it("keeps the four meadow silhouettes grounded in the two grass corners", () => 
   }
 });
 
-it("grounds the dusk trio on rock above water and clear of the search panel", async () => {
-  await withCast([39.7, 40.5, 41, 41.4, 42.8], (scene, t) => {
+it("grounds all four dusk kittens on rock above water and clear of the search panel", async () => {
+  // The second search panel covers this side of the lake after 42.8 s.
+  await withCast([39.6, 39.7, 40.5, 41, 41.4, 42, 42.5, 42.8], (scene, t) => {
+    const tabby = bounds(scene, "greyTabby", t, [1690, 1870, 720, 930], 120, 150);
+    const ginger = bounds(scene, "ginger", t, [1050, 1800, 650, 930], 90, 150);
+    const ponyo = bounds(scene, "ponyo", t, [0, 1920, 0, 1080], 0, 1080);
+    expect(tabby.min.x - ginger.max.x).toBeGreaterThanOrEqual(12);
+    expect(tabby.intersectsBox(ponyo)).toBe(false);
     for (const cat of CAST.dock.cats) {
-      bounds(scene, cat.coat, t, [1050, 1800, 650, 930], 90, 150);
+      if (cat.coat !== "greyTabby" && cat.coat !== "ginger") {
+        bounds(scene, cat.coat, t, [1050, 1800, 650, 930], 90, 150);
+      }
       const ray = new THREE.Raycaster(new THREE.Vector3(cat.x, cat.y + .1, cat.z), new THREE.Vector3(0, -1, 0));
       const support = scene.getObjectByName("ledges")!;
       expect(ray.intersectObject(support)[0].point.y).toBeCloseTo(cat.y);

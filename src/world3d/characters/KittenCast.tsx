@@ -37,6 +37,7 @@ export const CAST = {
       { coat: "tuxedo", pose: "sit", seed: 80, x: -62.39, y: .21, z: -27.35, yaw: -2.24, scale: 2.9, radius: .89 },
       { coat: "siamese", pose: "sit", seed: 81, x: -60.87, y: .07, z: -28.49, yaw: -2.62, scale: 2.71, radius: .8 },
       { coat: "ginger", pose: "bat", seed: 82, x: -58.9, y: .16, z: -30.04, yaw: -1.98, scale: 3.12, radius: .94 },
+      { coat: "greyTabby", pose: "slouchSit", seed: 376155559, x: -56.93, y: .05, z: -30.93, yaw: -.82, scale: 2.65, radius: .82 },
     ],
   },
 } as const;
@@ -110,6 +111,9 @@ function Actor({ cat, time }: { cat: Cat; time: number }) {
     const wheelBearing = Math.atan2(wheel[0] - x, wheel[2] - z);
     const bearing = lerp(Math.max(front - 1.04, wheelBearing), front - .08, glance);
     target = [x + Math.sin(bearing), head[1] + lerp(-.12, .26, glance), z + Math.cos(bearing)];
+  } else if (cat.pose === "slouchSit") {
+    // Follow the fireflies over the water between this rock and the dock.
+    target = [x - 3.2 + .28 * Math.sin(time * 1.5), y + .86 + .17 * Math.cos(time * 2), z + 3.1];
   } else if (lake) {
     target = cat.pose === "bat" ? [x - .54 + .09 * Math.sin(time * 4), y + 1.08 + .16 * Math.cos(time * 6), z + .13 * Math.sin(time * 3)] :
       [x - 1.9 + .66 * Math.sin(time * 1.6), y + .7 + .3 * Math.sin(time * 2), z - 2.5];
@@ -122,7 +126,7 @@ function Actor({ cat, time }: { cat: Cat; time: number }) {
     target = [x + lerp(-4, 4, smooth(24, 39, time)), head[1] + 1.4, z + 5];
   } else target = camera;
   return <>
-    <group position={position} scale={scale} rotation-y={cat.yaw} name={cat.coat}>
+    <group position={position} scale={cat.pose === "slouchSit" ? [scale * .72, scale, scale * .76] : scale} rotation-y={cat.yaw} name={cat.coat}>
       <Kitten {...cat} time={time}
         lookAt={target && aim(head, target, cat.yaw)} />
     </group>

@@ -10,6 +10,7 @@ const coats = {
   michi: ["#efe3cf", seal, blue],
   calico: ["#f4efe4", "#e08c3c", "#000000"],
   ginger: ["#f5a449", "#ad4725", "#85bc83"],
+  greyTabby: ["#dfe1e4", "#8f959d", "#000000"],
   grey: ["#93a7bc", "#586880", "#83cfc2"],
   black: [ink, "#433948", "#ffce42"],
   tuxedo: [ink, milk, "#91ce93"],
@@ -19,7 +20,7 @@ const coats = {
 };
 
 export type Coat = keyof typeof coats;
-export const heights = { sit: 42, loaf: 31, "lie-side": 27, "play-bow": 30, groom: 42, bat: 42, "curled-sleep": 25, "stand-tail-up": 39 };
+export const heights = { slouchSit: 51, sit: 42, loaf: 31, "lie-side": 27, "play-bow": 30, groom: 42, bat: 42, "curled-sleep": 25, "stand-tail-up": 39 };
 export type Pose = keyof typeof heights;
 type Props = { coat: Coat; pose: Pose; time: number; seed: number; lookAt?: Vec3; bank?: Vec3 };
 
@@ -30,6 +31,7 @@ export function ball(m: ModelBuilder, at: Vec3, size: Vec3, color: string, n = 1
 // Model space is centimetres, facing +Z. Paint on the sphere before scaling it.
 export function kittenParts(coat: Coat, pose: Pose) {
   const [base, mark, iris] = coats[coat];
+  const slouch = pose === "slouchSit";
   const tabby = coat === "brown" || coat === "ginger";
   const point = coat === "michi" || coat === "siamese";
   const socks = point || coat === "tuxedo" ? mark : tabby ? "#ffe0b9" : base;
@@ -45,6 +47,15 @@ export function kittenParts(coat: Coat, pose: Pose) {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.abs(x);
       let c = base;
+      if (coat === "greyTabby") {
+        const stripe = face ? 21 * x + .52 * Math.sin(5 * y) : 10.4 * y + .66 * Math.sin(4 * z);
+        const brow = y > .3 && a < .56;
+        const cheek = a > .62 && y > -.48 && y < .26;
+        if (face ? brow || cheek || z < 0 : z < .58) {
+          const band = Math.cos(face && cheek ? 18 * y - 6 * a : stripe);
+          if (band > -.28) c = band > .68 ? "#50565f" : mark;
+        }
+      }
       if (coat === "calico") {
         if (face ? x < -.12 && y > .22 + x * .72 : x < -.46 || z < -.64) c = mark;
         if (face ? x > .24 && y > .59 - x : x > .5 && z < .44) c = "#35333a";
@@ -83,7 +94,14 @@ export function kittenParts(coat: Coat, pose: Pose) {
     }
     ball(head, [s * 1.52, -4.15, 9.45], [2.25, 1.72, 1.25], point ? mark : coat === "black" ? base : milk);
     head.tube([[0, -4.17, 10.85], [s * 1, -4.8, 10.81], [s * 2, -4.35, 10.72]], .19, smile, 4);
-    if (!sleep) {
+    if (slouch) {
+      // Splayed heels with the soles tipped up, forepaws riding the breathing belly.
+      ball(feet, [s * 10, 6, 7], [5.6, 5.7, 10 * .85], mark, 12, [.22, s * .18, 0]);
+      ball(feet, [s * 11, 4.6, 15], [4.6, 4.8, 4.3], base, 12, [-.3, 0, 0]);
+      ball(feet, [s * 11, 5.6, 18.8], [2.3, 2.2, .8], "#e7a6a0", 8, [-.3, 0, 0]);
+      ball(body, [s * 10.2, 19.4, 12], [3.6, 7.5, 3.6], mark, 12, [-.72, 0, -s * .53]);
+      ball(body, [s * 6.8, 16, 17.2], [3.9, 3.4, 3.6], base, 12);
+    } else if (!sleep) {
       ball(feet, [s * 7.2, upright ? 7 : bow || standing ? 9 : 5, -7], [5.7, upright ? 7.4 : bow || standing ? 9.6 : 5.4, 7], base, 12);
       if (raised && s === -1) continue;
       const reach = bow ? 14 : side && s === 1 ? 16 : pose === "loaf" ? 4 : 9;
@@ -92,7 +110,10 @@ export function kittenParts(coat: Coat, pose: Pose) {
     }
   }
   head.add(solid([[-1.03, .44], [1.03, .44], [0, -.6]], .48, .32), "#f29299", [0, -3.49, 10.95]);
-  fur(body, sleep ? [0, 8, -4] : [0, upright ? 13 : standing ? 16 : bow ? 12 : 8, -4],
+  if (slouch) {
+    fur(body, [0, 14.8, 2], [11.9 * 1.53, 15, 15.6]);
+    ball(body, [0, 13, 10.3], [12.7, 11.4, 8.4], "#f5f2ec", 16);
+  } else fur(body, sleep ? [0, 8, -4] : [0, upright ? 13 : standing ? 16 : bow ? 12 : 8, -4],
     sleep ? [17, 8.6, 13] : [coat === "calico" ? 13.8 : 11.9, upright ? 14 : 9, upright ? 11 : 15]);
   if (coat === "tuxedo") ball(body, [0, 14, 5], [7, 10, 4], milk, 12);
   if (raised) {
@@ -101,13 +122,14 @@ export function kittenParts(coat: Coat, pose: Pose) {
     ball(arm, [0, 0, 10.23], [1.8, 1.48, .52], "#e69691", 8);
   }
   const up = bow || standing;
-  const path: Vec3[] = up ? [[0, 0, 0], [1, 5, -5], [3, bow ? 9 : 14, -6], [7, bow ? 11 : 18, -4]] :
+  const path: Vec3[] = slouch ? [[0, 0, 0], [11, 0, -3], [15, 1, 4], [14, 1, 12], [10, 1, 17]] :
+    up ? [[0, 0, 0], [1, 5, -5], [3, bow ? 9 : 14, -6], [7, bow ? 11 : 18, -4]] :
     sleep ? [[0, 0, 0], [15, 0, 3], [18, 0, 17], [13, 1, 28], [5, 2, 31]] :
       [[0, 0, 0], [12, 0, 2], [16, 0, 13], [13, 0, 22], [8, 0, 26]];
   const end = path[path.length - 1];
   tail.tube(path, 3.25, point ? mark : base, 16, 8);
   const finish: Vec3 = up ? [5, -3, 2] : [-10, sleep ? 3 : 0, 1];
-  const tipColor = tabby || point ? mark : coat === "calico" ? "#35333a" : base;
+  const tipColor = coat === "greyTabby" ? "#50565f" : tabby || point ? mark : coat === "calico" ? "#35333a" : base;
   tip.tube([[0, 0, 0], up ? [3, 0, 1] : [-5, 1, 1], finish], 3.23, tipColor, 7, 8);
   ball(tip, finish, [3.22, 3.22, 3.22], tipColor);
   const parts = {
@@ -123,11 +145,17 @@ export function Kitten({ coat, pose, time, seed, lookAt, bank }: Props) {
   useEffect(() => () => parts.models.forEach(m => m.matte?.dispose()), [parts]);
   const sleep = pose === "curled-sleep", groom = pose === "groom", bow = pose === "play-bow";
   const up = bow || pose === "stand-tail-up";
-  const phase = time * 3.8 + seed, breathe = Math.sin(sleep ? phase * .64 : phase);
+  const slouch = pose === "slouchSit";
+  const headSize = coat === "greyTabby" ? 1.39 : coat === "calico" ? 1.08 : 1;
+  const eyeSize = coat === "greyTabby" ? .87 : 1;
+  const spacing = coat === "greyTabby" ? .93 : 1;
+  const phase = time * 3.8 + seed, breathe = Math.sin(sleep ? phase * .64 : slouch ? phase * .84 : phase);
   const random = rng(seed);
   let blink = random() * 3;
-  while (blink < time - .06) blink += 2 + 3 * random();
-  const open = Math.max(.04, clamp(Math.abs(time - blink) / .06));
+  const halfBlink = slouch ? .29 : .06;
+  while (blink < time - halfBlink) blink += 2 + 3 * random();
+  const eyelid = clamp(Math.abs(time - blink) / halfBlink);
+  const open = Math.max(.04, slouch ? eyelid * eyelid * (3 - 2 * eyelid) : eyelid);
   const [x, y, z] = lookAt ?? [0, 0, 1];
   const yaw = Math.atan2(x, z), pitch = Math.atan2(y, Math.hypot(x, z));
   const nod = Math.sin(phase * 1.8);
@@ -142,7 +170,8 @@ export function Kitten({ coat, pose, time, seed, lookAt, bank }: Props) {
         <group position={parts.end} rotation-y={.14 * Math.sin(phase * .42 - .85)}><ModelMeshes model={parts.tip} /></group>
       </group>
     </group>
-    <group scale={coat === "calico" ? 1.08 : 1} position={[sleep ? -5 : 0, heights[pose] - 15.7 + .28 * breathe, sleep ? 8 : pose === "lie-side" ? 7 : 3]}
+    <group name={slouch ? "slouchHead" : undefined} scale={slouch ? [headSize, headSize * .81, headSize] : headSize}
+      position={[sleep ? -5 : 0, (slouch ? 33 : heights[pose] - 15.7) + .28 * breathe, slouch ? -3 : sleep ? 8 : pose === "lie-side" ? 7 : 3]}
       rotation={[sleep ? .22 : groom ? .21 + .12 * nod : -Math.max(-.35, Math.min(.55, pitch)) + .04 * breathe,
       sleep ? .35 : groom ? -.32 : Math.max(-1.24, Math.min(1.24, yaw)) + .07 * Math.sin(phase * .48), roll, "YXZ"]}>
       <ModelMeshes model={parts.head} />
@@ -150,7 +179,7 @@ export function Kitten({ coat, pose, time, seed, lookAt, bank }: Props) {
         rotation-z={(i ? 1 : -1) * .21 * Math.max(0, Math.cos(phase * .69 + i * 3)) ** 18}>
         <ModelMeshes model={model} />
       </group>)}
-      {parts.eyes.map((model, i) => <group key={i} position={[i ? 5 : -5, -.75, 9.42]} rotation-y={i ? .33 : -.33} scale={[1, open, 1]}>
+      {parts.eyes.map((model, i) => <group key={i} position={[(i ? 5 : -5) * spacing, -.75, 9.42]} rotation-y={i ? .33 : -.33} scale={[eyeSize, eyeSize * open, 1]}>
         <ModelMeshes model={model} />
       </group>)}
     </group>
