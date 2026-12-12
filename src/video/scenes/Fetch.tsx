@@ -5,7 +5,7 @@ import { fonts, palette } from "../theme";
 import { Chapter, Code, Paper } from "../components/ui";
 import { normalizationReport, traces } from "../data";
 import { FPS, scene } from "../timeline";
-import { planePositionAt, projectToScreen } from "../../world3d/shots";
+import { projectToScreen } from "../../world3d/shots";
 import { COTTAGE, OBSERVATORY, terrainHeight } from "../../world3d/landmarks";
 
 /** A label pinned to a 3D landmark via the world camera projection, with a hand-drawn leader line. */
@@ -26,18 +26,88 @@ const Pin: React.FC<{ world: [number, number, number]; t: number; text: string; 
   );
 };
 
+type XY = { x: number; y: number };
+const bezier = (a: XY, c: XY, b: XY, u: number): XY => ({
+  x: (1 - u) ** 2 * a.x + 2 * (1 - u) * u * c.x + u * u * b.x,
+  y: (1 - u) ** 2 * a.y + 2 * (1 - u) * u * c.y + u * u * b.y,
+});
+
+/** A quiet luminous channel between client and server: a light bead carries the request and the response. */
+const Connection: React.FC<{ client: XY; server: XY; frame: number; reqT: number; resT: number; fade: number }> = ({ client, server, frame, reqT, resT, fade }) => {
+  const span = Math.hypot(server.x - client.x, server.y - client.y);
+  // The channel sags gently below the chord, clear of the request card at the top of the frame.
+  const ctrl = { x: (client.x + server.x) / 2 + span * 0.08, y: (client.y + server.y) / 2 + span * 0.3 };
+  const d = `M ${client.x} ${client.y} Q ${ctrl.x} ${ctrl.y} ${server.x} ${server.y}`;
+  const length = Array.from({ length: 24 }, (_, i) => [bezier(client, ctrl, server, i / 24), bezier(client, ctrl, server, (i + 1) / 24)])
+    .reduce((sum, [a, b]) => sum + Math.hypot(b.x - a.x, b.y - a.y), 0);
+  const drawIn = progress(frame, 34, 40, ease.inOut);
+  const ripple = (start: number) => {
+    const u = progress(frame, start, 42, ease.out);
+    return u > 0 && u < 1 ? u : null;
+  };
+  const arrivedServer = ripple(70 + 93 - 6);
+  const arrivedClient = ripple(245 + 70 - 6);
+  const packet = (u: number, from: XY, to: XY, color: string, label: string) => {
+    if (u <= 0 || u >= 1) return null;
+    const forward = from === client;
+    const p = bezier(client, ctrl, server, forward ? u : 1 - u);
+    const visible = Math.min(1, u * 8, (1 - u) * 8);
+    const travelled = length * u;
+    return (
+      <g opacity={visible}>
+        <path d={d} stroke={color} strokeWidth={6} fill="none" strokeLinecap="round" filter="url(#channel-glow)"
+          strokeDasharray={forward ? `${travelled} ${length}` : `0 ${length - travelled} ${travelled} ${length}`} opacity={0.85} />
+        <path d={d} stroke={color} strokeWidth={3.5} fill="none" strokeLinecap="round"
+          strokeDasharray={forward ? `${travelled} ${length}` : `0 ${length - travelled} ${travelled} ${length}`} />
+        <circle cx={p.x} cy={p.y} r={24} fill={color} opacity={0.55} filter="url(#channel-glow)" />
+        <circle cx={p.x} cy={p.y} r={10} fill="#FFFBEF" stroke={color} strokeWidth={2.5} />
+        <g transform={`translate(${p.x}, ${p.y - 40})`}>
+          <rect x={-label.length * 6.6 - 16} y={-19} width={label.length * 13.2 + 32} height={38} rx={19} fill={color} opacity={0.94} />
+          <text x={0} y={7} textAnchor="middle" fontFamily={fonts.mono} fontWeight={700} fontSize={20} fill="#FFFBEF">{label}</text>
+        </g>
+      </g>
+    );
+  };
+  const ring = (at: XY, u: number | null, color: string) => u === null ? null : (
+    <g fill="none" stroke={color}>
+      <circle cx={at.x} cy={at.y} r={12 + 64 * u} strokeWidth={7 * (1 - u) + 1.5} opacity={1 - u * u} />
+      <circle cx={at.x} cy={at.y} r={12 + 64 * u} stroke="#FFF6E0" strokeWidth={2} opacity={1 - u * u} />
+      <circle cx={at.x} cy={at.y} r={12 + 36 * u} strokeWidth={3 * (1 - u) + 1} opacity={0.8 * (1 - u)} />
+    </g>
+  );
+  return (
+    <svg width={1920} height={1080} style={{ position: "absolute", inset: 0, opacity: fade }}>
+      <defs>
+        <filter id="channel-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation={5} /></filter>
+      </defs>
+      <path d={d} stroke="rgba(36,40,64,0.28)" strokeWidth={6} fill="none" strokeLinecap="round"
+        strokeDasharray={`${length * drawIn} ${length}`} />
+      <path d={d} stroke="rgba(255,250,235,0.45)" strokeWidth={9} fill="none" strokeLinecap="round" filter="url(#channel-glow)"
+        strokeDasharray={`${length * drawIn} ${length}`} />
+      <path d={d} stroke="rgba(255,250,235,0.85)" strokeWidth={3} fill="none" strokeLinecap="round"
+        strokeDasharray="3 11" strokeDashoffset={-frame * 0.6} opacity={drawIn} />
+      {packet(reqT, client, server, "rgba(70,104,140,0.95)", "GET /films")}
+      {packet(resT, server, client, "rgba(70,132,84,0.95)", "200 OK · JSON")}
+      {ring(server, arrivedServer, "rgba(70,104,140,0.95)")}
+      {ring(client, arrivedClient, "rgba(70,132,84,0.95)")}
+    </svg>
+  );
+};
+
 const WorldLabels: React.FC<{ frame: number; reqT: number; resT: number; unfurl: number }> = ({ frame, reqT, resT, unfurl }) => {
   const t = (scene("fetch").from + frame) / FPS;
   const cottage: [number, number, number] = [COTTAGE.x, terrainHeight(COTTAGE.x, COTTAGE.z) + 9, COTTAGE.z];
   const tower: [number, number, number] = [OBSERVATORY.x, terrainHeight(OBSERVATORY.x, OBSERVATORY.z) + 24, OBSERVATORY.z];
-  const plane = planePositionAt(t);
   const labelsIn = progress(frame, 24, 30);
+  const client = projectToScreen(cottage, t);
+  const server = projectToScreen(tower, t);
   return (
     <>
+      {client.visible && server.visible && (
+        <Connection client={client} server={server} frame={frame} reqT={reqT} resT={resT} fade={labelsIn * (1 - progress(unfurl, 0.1, 0.5))} />
+      )}
       <Pin world={cottage} t={t} text="CLIENT" sub="Ghibli Explorer (browser)" opacity={labelsIn} />
       <Pin world={tower} t={t} text="SERVER" sub="ghibliapi.vercel.app" opacity={labelsIn} />
-      {plane && reqT > 0 && reqT < 1 && <Pin world={plane} t={t} text="GET /films" color="rgba(76,110,138,0.92)" opacity={1} dy={-46} />}
-      {plane && resT > 0 && unfurl < 0.3 && <Pin world={plane} t={t} text="200 OK · JSON" color="rgba(76,138,79,0.92)" opacity={1} dy={-46} />}
     </>
   );
 };
