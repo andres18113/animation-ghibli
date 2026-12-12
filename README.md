@@ -37,7 +37,7 @@ The render writes `out/ghibli-explorer.mp4`. Verification checks the video forma
 
 The film uses Remotion’s frame index as the animation clock. Run `npm run traces` to regenerate the traces from the local snapshot or `npm run benchmark` to measure runtimes on your machine.
 
-The 3D valley uses original procedural geometry. The film cards use posters and banners from the Studio Ghibli API snapshot. [Artwork credits](public/artwork/README.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+The 3D valley uses original procedural geometry. Its character cameos, in [`src/world3d/characters/`](src/world3d/characters/), are procedural homages to Studio Ghibli characters (Totoro, the Catbus, Kiki and Jiji, Haku, Turnip Head, Ponyo, Chihiro, and the soot sprites) for this non-commercial educational presentation; no Studio Ghibli artwork or models are copied. The kittens include two designs from the project owner. The film cards use posters and banners from the Studio Ghibli API snapshot. [Artwork credits](public/artwork/README.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
 ## Narration cache
 
