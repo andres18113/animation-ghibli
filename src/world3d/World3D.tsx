@@ -18,12 +18,12 @@ import { FloatingIsland } from "./props/FloatingIsland";
 import { GreatTree } from "./props/GreatTree";
 import { Lantern } from "./props/Lantern";
 import { Observatory } from "./props/Observatory";
-import { PaperPlane } from "./props/PaperPlane";
+import { KittenCast } from "./characters/KittenCast";
+import { SpiritCast } from "./characters/SpiritCast";
 import { StoneBridge } from "./props/StoneBridge";
 import { WaterMill } from "./props/WaterMill";
 import {
-  CAMERA_FAR, CAMERA_NEAR, FILM_HEIGHT, FILM_WIDTH, RETURN, cameraAt, lightingAt,
-  planeFlyingAt, planePositionAt, shotIndexAt,
+  CAMERA_FAR, CAMERA_NEAR, FILM_HEIGHT, FILM_WIDTH, cameraAt, lightingAt, shotIndexAt,
 } from "./shots";
 import { Sky } from "./Sky";
 import { CONTACT_SPAN, makeValleyTrees, MIRROR_RISE_SPAN, Vegetation } from "./Vegetation";
@@ -67,14 +67,6 @@ function Valley({ time }: { time: number }) {
   const shot = shotIndexAt(time);
   const glow = light.windowGlow;
   const intro = shot === 0;
-  const plane = planePositionAt(time);
-  const before = planePositionAt(time - .006);
-  const after = planePositionAt(time + .006);
-  const planeDx = after[0] - before[0];
-  const planeDy = after[1] - before[1];
-  const planeDz = after[2] - before[2];
-  const planeYaw = Math.atan2(planeDx, planeDz);
-  const planePitch = -Math.atan2(planeDy, Math.hypot(planeDx, planeDz));
   const bridgeYaw = Math.atan((riverX(BRIDGE.z + 1) - riverX(BRIDGE.z - 1)) / 2);
   const dockY = terrainHeight(DOCK.x, DOCK.z);
   const lights = useMemo(dockLights, []);
@@ -150,9 +142,8 @@ function Valley({ time }: { time: number }) {
       <group position={[lampX, lampY - .76, lampZ]}>
         <Lantern time={time} windowGlow={glow} />
       </group>
-      <group visible={planeFlyingAt(time)} position={plane} rotation={[planePitch, planeYaw, .15 * Math.sin(time * 6), "YXZ"]} scale={time >= RETURN[0] ? .66 : 1.25}>
-        <PaperPlane time={time} windowGlow={0} />
-      </group>
+      <KittenCast time={time} />
+      <SpiritCast time={time} />
     </group>
   </>;
 }

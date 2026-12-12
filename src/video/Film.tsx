@@ -59,11 +59,12 @@ const wipes = [
   { cut: scene("finale").from, tint: "#FFE6CC", shade: "#E7B3A1" },
 ];
 
-export const GhibliExplorerFilm: React.FC = () => {
+/** `overlayMask` renders only the 2D layers over a key colour, to map where overlays cover the world. */
+export const GhibliExplorerFilm: React.FC<{ overlayMask?: boolean }> = ({ overlayMask = false }) => {
   return (
-    <AbsoluteFill style={{ background: "#F3E6CC" }}>
+    <AbsoluteFill style={{ background: overlayMask ? "#FF00FF" : "#F3E6CC" }}>
       {/* One persistent painted 3D world, driven by absolute film time, beneath every scene. */}
-      <World3D />
+      {overlayMask ? null : <World3D />}
 
       {scenes.map((s) => {
         const Comp = sceneComponents[s.id];

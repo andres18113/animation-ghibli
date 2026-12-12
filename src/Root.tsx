@@ -9,6 +9,7 @@ export const RemotionRoot: React.FC = () => (
   <>
     <Composition id="GhibliExplorer" component={GhibliExplorerFilm} durationInFrames={DURATION_IN_FRAMES} fps={FPS} width={WIDTH} height={HEIGHT} />
     {/* Development previews for the 3D world (not part of the delivered film). */}
+    <Composition id="OverlayMask" component={GhibliExplorerFilm} defaultProps={{ overlayMask: true }} durationInFrames={DURATION_IN_FRAMES} fps={FPS} width={WIDTH} height={HEIGHT} />
     <Composition id="WorldPreview" component={World3D} durationInFrames={DURATION_IN_FRAMES} fps={FPS} width={WIDTH} height={HEIGHT} />
     <Composition id="PropsPreview" component={PropsPreview} durationInFrames={600} fps={FPS} width={WIDTH} height={HEIGHT} />
   </>
